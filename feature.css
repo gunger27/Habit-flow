@@ -150,3 +150,5 @@
 textarea.text-input{resize:vertical;min-height:88px}
 
 #habitFields[hidden],#taskFields[hidden],#weekdayFields[hidden],#weeklyTargetFields[hidden],#intervalFields[hidden]{display:none!important}
+
+@media(max-width:650px){.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.tab{padding:10px 4px;font-size:12px;white-space:nowrap}}
