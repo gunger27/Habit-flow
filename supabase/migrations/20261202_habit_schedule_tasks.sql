@@ -1,11 +1,11 @@
 -- Idempotent upgrade for flexible habit schedules and one-off tasks.
 -- Run this in the Supabase SQL Editor after the quantity-habit migration.
-alter table public.habits add column if not exists record_type text not null default 'habit';
-alter table public.habits add column if not exists description text not null default '';
+alter table public.habits add column if not exists record_type text default 'habit';
+alter table public.habits add column if not exists description text default '';
 alter table public.habits add column if not exists due_date date;
-alter table public.habits add column if not exists frequency_type text not null default 'daily';
-alter table public.habits add column if not exists weekdays integer[] not null default '{}'::integer[];
-alter table public.habits add column if not exists weekly_target integer not null default 3;
+alter table public.habits add column if not exists frequency_type text default 'daily';
+alter table public.habits add column if not exists weekdays integer[] default '{}'::integer[];
+alter table public.habits add column if not exists weekly_target integer default 3;
 
 -- Existing interval-based habits should keep the same schedule after migration.
 update public.habits set frequency_type = 'interval' where frequency_type = 'daily' and interval_days > 1;
