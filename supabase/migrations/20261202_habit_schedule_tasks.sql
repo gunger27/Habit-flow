@@ -7,6 +7,9 @@ alter table public.habits add column if not exists frequency_type text not null 
 alter table public.habits add column if not exists weekdays integer[] not null default '{}'::integer[];
 alter table public.habits add column if not exists weekly_target integer not null default 3;
 
+-- Existing interval-based habits should keep the same schedule after migration.
+update public.habits set frequency_type = 'interval' where frequency_type = 'daily' and interval_days > 1;
+
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'habits_record_type_check' and conrelid = 'public.habits'::regclass) then
     alter table public.habits add constraint habits_record_type_check check (record_type in ('habit', 'task'));
