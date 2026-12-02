@@ -2,13 +2,13 @@
 create table if not exists public.habits (
   id uuid primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
-  record_type text not null default 'habit',
+  record_type text default 'habit',
   name text not null check (char_length(name) between 1 and 60),
-  description text not null default '',
+  description text default '',
   due_date date,
-  frequency_type text not null default 'daily',
-  weekdays integer[] not null default '{}'::integer[],
-  weekly_target integer not null default 3,
+  frequency_type text default 'daily',
+  weekdays integer[] default '{}'::integer[],
+  weekly_target integer default 3,
   interval_days integer not null check (interval_days between 1 and 365),
   start_date date not null,
   tracking_type text not null default 'checkbox',
@@ -26,12 +26,12 @@ alter table public.habits add column if not exists tracking_type text not null d
 alter table public.habits add column if not exists unit text not null default '';
 alter table public.habits add column if not exists daily_target numeric;
 alter table public.habits add column if not exists client_schema integer not null default 1;
-alter table public.habits add column if not exists record_type text not null default 'habit';
-alter table public.habits add column if not exists description text not null default '';
+alter table public.habits add column if not exists record_type text default 'habit';
+alter table public.habits add column if not exists description text default '';
 alter table public.habits add column if not exists due_date date;
-alter table public.habits add column if not exists frequency_type text not null default 'daily';
-alter table public.habits add column if not exists weekdays integer[] not null default '{}'::integer[];
-alter table public.habits add column if not exists weekly_target integer not null default 3;
+alter table public.habits add column if not exists frequency_type text default 'daily';
+alter table public.habits add column if not exists weekdays integer[] default '{}'::integer[];
+alter table public.habits add column if not exists weekly_target integer default 3;
 
 -- Keep existing non-daily interval habits unchanged during the upgrade.
 update public.habits set frequency_type = 'interval' where frequency_type = 'daily' and interval_days > 1;
