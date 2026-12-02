@@ -46,8 +46,8 @@
     const localStamp = stamp(localTime), remoteStamp = stamp(remoteTime);
     const localDeleted = local.deletedAt ?? local.deleted_at ?? null;
     const remoteDeleted = remote.deletedAt ?? remote.deleted_at ?? null;
-    const localSignature = JSON.stringify([local.name, local.intervalDays ?? local.interval_days, local.startDate ?? local.start_date, local.trackingType ?? local.tracking_type ?? 'checkbox', local.unit || '', local.dailyTarget ?? local.daily_target ?? null, localDeleted || null]);
-    const remoteSignature = JSON.stringify([remote.name, remote.intervalDays ?? remote.interval_days, remote.startDate ?? remote.start_date, remote.trackingType ?? remote.tracking_type ?? 'checkbox', remote.unit || '', remote.dailyTarget ?? remote.daily_target ?? null, remoteDeleted || null]);
+    const localSignature = JSON.stringify([local.recordType ?? local.record_type ?? 'habit', local.name, local.description || '', local.dueDate || local.due_date || '', local.frequencyType ?? local.frequency_type ?? 'daily', local.weekdays || [], local.weeklyTarget ?? local.weekly_target ?? 3, local.intervalDays ?? local.interval_days, local.startDate ?? local.start_date, local.trackingType ?? local.tracking_type ?? 'checkbox', local.unit || '', local.dailyTarget ?? local.daily_target ?? null, localDeleted || null]);
+    const remoteSignature = JSON.stringify([remote.recordType ?? remote.record_type ?? 'habit', remote.name, remote.description || '', remote.dueDate || remote.due_date || '', remote.frequencyType ?? remote.frequency_type ?? 'daily', remote.weekdays || [], remote.weeklyTarget ?? remote.weekly_target ?? 3, remote.intervalDays ?? remote.interval_days, remote.startDate ?? remote.start_date, remote.trackingType ?? remote.tracking_type ?? 'checkbox', remote.unit || '', remote.dailyTarget ?? remote.daily_target ?? null, remoteDeleted || null]);
     const localWins = localStamp === remoteStamp
       ? (Boolean(localDeleted) === Boolean(remoteDeleted) ? localSignature >= remoteSignature : Boolean(localDeleted))
       : localStamp > remoteStamp;

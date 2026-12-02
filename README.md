@@ -47,7 +47,7 @@ Die Einrichtung hat zwei Teile. **Der Betreiber der App richtet die Cloud einmal
    });
    ```
 
-4. Bei einem neuen Projekt führe `supabase/schema.sql` vollständig im Supabase **SQL Editor** aus. Bei einem bereits eingerichteten Projekt führe stattdessen `supabase/migrations/20261117_quantity_habits.sql` aus, bevor du die neue App-Version veröffentlichst. Die Migration ist wiederholbar und lässt alte Habits als Checkbox-Habits bestehen.
+4. Bei einem neuen Projekt führe `supabase/schema.sql` vollständig im Supabase **SQL Editor** aus. Bei einem bereits eingerichteten Projekt führe die noch fehlenden Migrationen vor dem Veröffentlichen aus: `supabase/migrations/20261117_quantity_habits.sql` für Mengen-Habits und danach `supabase/migrations/20261202_habit_schedule_tasks.sql` für Wochenpläne und Aufgaben. Beide Migrationen sind wiederholbar und erhalten bestehende Datensätze.
 5. Aktiviere unter **Authentication → Providers** die E-Mail/Passwort-Anmeldung. Entscheide dort, ob neue Konten ihre E-Mail erst bestätigen müssen.
 6. Trage unter **Authentication → URL Configuration** die HTTPS-Adresse der veröffentlichten App als **Site URL** und erlaubte **Redirect URL** ein. Für lokales Testen ergänze `http://localhost:8000/**`.
 7. Veröffentliche die App erneut über HTTPS. Auf GitHub Pages muss der veröffentlichte Branch/Ordner die konfigurierte `supabase-config.js` enthalten.
@@ -109,3 +109,12 @@ Automatisierte Tests ersetzen keine Live-Prüfung mit dem Supabase-Projekt. Nach
 - `supabase/migrations/20261117_quantity_habits.sql` – sichere Migration bestehender Supabase-Projekte
 - `sw.js` – Offline-Cache und Cache-Version
 
+
+
+## Häufigkeiten und Aufgaben
+
+- Neue Habits können täglich, an ausgewählten Wochentagen oder an einer flexiblen Anzahl von Tagen pro Woche geplant werden. Wochenziele laufen von Montag bis Sonntag; der Fortschritt zeigt erledigte Tage dieser Woche.
+- Alte Habits mit einem Intervall von mehreren Tagen behalten ihr bisheriges Intervall, bis du es beim Bearbeiten änderst.
+- Aufgaben stehen im eigenen Reiter. Sie unterstützen eine optionale Notiz und ein Fälligkeitsdatum; überfällige Aufgaben werden hervorgehoben.
+- Aufgaben, Wochenpläne und Erledigungen bleiben in IndexedDB, JSON-Backups und der Cloud-Synchronisierung erhalten.
+- Bei einem bereits eingerichteten Supabase-Projekt muss supabase/migrations/20261202_habit_schedule_tasks.sql einmalig im SQL Editor ausgeführt werden. Ein neues Projekt erhält die nötigen Felder über supabase/schema.sql.
