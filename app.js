@@ -6,7 +6,7 @@ const HABIT_STORE = 'habits';
 const META_STORE = 'meta';
 const $ = id => document.getElementById(id);
 const state = {
-  records: [], habits: [], user: null, tab: 'habits',
+  records: [], habits: [], tasks: [], user: null, tab: 'habits',
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 30
 };
@@ -60,19 +60,34 @@ function normalizeRecord(raw, owner = ownerOf(raw)) {
   const now = new Date().toISOString();
   const updatedAt = raw.updatedAt || raw.updated_at || raw.createdAt || raw.created_at || now;
   const createdAt = raw.createdAt || raw.created_at || updatedAt;
+  const recordType = (raw.recordType ?? raw.record_type) === 'task' ? 'task' : 'habit';
+  const intervalDays = Number(raw.intervalDays ?? raw.interval_days ?? 1);
+  const startDate = raw.startDate || raw.start_date || key(today());
+  const rawFrequency = raw.frequencyType ?? raw.frequency_type;
+  const frequencyType = ['daily', 'weekdays', 'weekly_count', 'interval'].includes(rawFrequency)
+    ? rawFrequency
+    : (intervalDays > 1 ? 'interval' : 'daily');
   const sourceCompletions = raw.completions && typeof raw.completions === 'object' ? raw.completions : {};
   const completions = {};
   for (const [date, value] of Object.entries(sourceCompletions)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (date !== '__task__' || recordType !== 'task') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    }
     const event = SyncCore.normalizeCompletion(value, updatedAt);
     if (event) completions[date] = event;
   }
   const dailyTargetValue = raw.dailyTarget ?? raw.daily_target;
   const dailyTarget = dailyTargetValue === null || dailyTargetValue === undefined || dailyTargetValue === '' ? null : Number(dailyTargetValue);
+  const weekdaysInput = raw.weekdays;
+  const weekdays = Array.isArray(weekdaysInput) ? [...new Set(weekdaysInput.map(Number).filter(day => Number.isInteger(day) && day >= 1 && day <= 7))].sort((a, b) => a - b) : [];
+  const weeklyTargetValue = Number(raw.weeklyTarget ?? raw.weekly_target ?? 3);
   return {
-    id: raw.id, name: String(raw.name || '').slice(0, 60),
-    intervalDays: Number(raw.intervalDays ?? raw.interval_days ?? 1),
-    startDate: raw.startDate || raw.start_date,
+    id: raw.id, recordType, name: String(raw.name || '').slice(0, 60),
+    description: String(raw.description || '').trim().slice(0, 500),
+    dueDate: /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate || raw.due_date || '') ? (raw.dueDate || raw.due_date) : '',
+    intervalDays: Number.isInteger(intervalDays) && intervalDays > 0 ? intervalDays : 1,
+    frequencyType, weekdays, weeklyTarget: Number.isInteger(weeklyTargetValue) && weeklyTargetValue >= 1 && weeklyTargetValue <= 7 ? weeklyTargetValue : 3,
+    startDate,
     trackingType: (raw.trackingType ?? raw.tracking_type) === 'quantity' ? 'quantity' : 'checkbox',
     unit: String(raw.unit || '').slice(0, 24),
     dailyTarget: Number.isFinite(dailyTarget) && dailyTarget > 0 ? dailyTarget : null,
@@ -82,17 +97,87 @@ function normalizeRecord(raw, owner = ownerOf(raw)) {
     ...(owner ? { localOwner: owner } : {})
   };
 }
-function planned(h, date) { const delta = dayDiff(date, parseKey(h.startDate)); return delta >= 0 && delta % h.intervalDays === 0; }
-function completed(h, date) { return SyncCore.isDone(h.completions?.[key(date)], h); }
-function scheduledDates(h, end = today()) { const dates = []; let d = parseKey(h.startDate); const last = parseKey(key(end)); while (d <= last) { dates.push(d); d = addDays(d, h.intervalDays); } return dates; }
-function currentStreak(h) {
-  const start = parseKey(h.startDate), t = today(), delta = dayDiff(t, start); if (delta < 0) return 0;
-  let d = addDays(t, -(delta % h.intervalDays));
-  if (key(d) === key(t) && !completed(h, d)) d = addDays(d, -h.intervalDays);
-  let count = 0; while (d >= start) { if (!completed(h, d)) break; count++; d = addDays(d, -h.intervalDays); } return count;
+function isoWeekday(date) { return date.getDay() || 7; }
+function weekStart(date) { return addDays(date, 1 - isoWeekday(date)); }
+function weekStarts(h, end = today()) {
+  const dates = [], start = weekStart(parseKey(h.startDate)), last = weekStart(parseKey(key(end)));
+  for (let d = start; d <= last; d = addDays(d, 7)) dates.push(d);
+  return dates;
 }
-function longestStreak(h) { let best = 0, run = 0; for (const d of scheduledDates(h)) { if (completed(h, d)) { run++; best = Math.max(best, run); } else run = 0; } return best; }
-function rate(h, from = null) { const dates = scheduledDates(h); const selected = from ? dates.filter(d => d >= from) : dates; const done = selected.filter(d => completed(h, d)).length; return { done, total: selected.length, percent: selected.length ? Math.round(done / selected.length * 100) : 0 }; }
+function weeklyCount(h, week) {
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(week, i);
+    if (d >= parseKey(h.startDate) && d <= today() && completed(h, d)) count++;
+  }
+  return count;
+}
+function planned(h, date) {
+  if (h.recordType === 'task') return false;
+  const delta = dayDiff(date, parseKey(h.startDate));
+  if (delta < 0) return false;
+  if (h.frequencyType === 'weekdays') return h.weekdays.includes(isoWeekday(date));
+  if (h.frequencyType === 'weekly_count') return true;
+  if (h.frequencyType === 'interval') return delta % h.intervalDays === 0;
+  return true;
+}
+function completed(h, date) {
+  if (h.recordType === 'task') return SyncCore.isDone(h.completions?.__task__, h);
+  return SyncCore.isDone(h.completions?.[key(date)], h);
+}
+function scheduledDates(h, end = today()) {
+  const dates = []; let d = parseKey(h.startDate); const last = parseKey(key(end));
+  while (d <= last) { if (planned(h, d)) dates.push(d); d = addDays(d, 1); }
+  return dates;
+}
+function currentStreak(h) {
+  if (h.frequencyType === 'weekly_count') {
+    const weeks = weekStarts(h); if (!weeks.length) return 0;
+    let i = weeks.length - 1;
+    if (weeklyCount(h, weeks[i]) < h.weeklyTarget) i--;
+    let count = 0;
+    for (; i >= 0 && weeklyCount(h, weeks[i]) >= h.weeklyTarget; i--) count++;
+    return count;
+  }
+  const dates = scheduledDates(h);
+  let count = 0;
+  for (let i = dates.length - 1; i >= 0; i--) {
+    if (dates[i] > today()) continue;
+    if (!completed(h, dates[i])) break;
+    count++;
+  }
+  return count;
+}
+function longestStreak(h) {
+  if (h.frequencyType === 'weekly_count') {
+    let best = 0, run = 0;
+    for (const week of weekStarts(h)) {
+      if (weeklyCount(h, week) >= h.weeklyTarget) { run++; best = Math.max(best, run); }
+      else run = 0;
+    }
+    return best;
+  }
+  let best = 0, run = 0;
+  for (const d of scheduledDates(h)) { if (completed(h, d)) { run++; best = Math.max(best, run); } else run = 0; }
+  return best;
+}
+function rate(h, from = null) {
+  if (h.frequencyType === 'weekly_count') {
+    const weeks = weekStarts(h).filter(week => !from || weekStart(from) <= week);
+    const done = weeks.filter(week => weeklyCount(h, week) >= h.weeklyTarget).length;
+    return { done, total: weeks.length, percent: weeks.length ? Math.round(done / weeks.length * 100) : 0 };
+  }
+  const dates = scheduledDates(h), selected = from ? dates.filter(d => d >= from) : dates;
+  const done = selected.filter(d => completed(h, d)).length;
+  return { done, total: selected.length, percent: selected.length ? Math.round(done / selected.length * 100) : 0 };
+}
+function frequencyLabel(h) {
+  if (h.frequencyType === 'weekdays') return h.weekdays.map(day => ['Mo','Di','Mi','Do','Fr','Sa','So'][day - 1]).join(', ') || 'Wochentage auswählen';
+  if (h.frequencyType === 'weekly_count') return h.weeklyTarget + '× pro Woche';
+  if (h.frequencyType === 'interval') return h.intervalDays === 1 ? 'Jeden Tag' : 'Alle ' + h.intervalDays + ' Tage';
+  return 'Jeden Tag';
+}
+function weekProgressLabel(h) { return weeklyCount(h, weekStart(today())) + '/' + h.weeklyTarget + ' diese Woche'; }
 function measurementEntries(h, from = null, to = today()) {
   return Object.entries(h.completions || {}).flatMap(([date, event]) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || event?.deleted || typeof event?.value !== 'number' || !Number.isFinite(event.value) || event.value < 0) return [];
@@ -130,12 +215,15 @@ function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === tab + 'View'));
-  if (tab === 'calendar') renderCalendar(); if (tab === 'stats') renderStats();
+  if (tab === 'calendar') renderCalendar();
+  if (tab === 'stats') renderStats();
+  if (tab === 'tasks') renderTasks();
 }
 async function refresh() {
-  state.records = (await getAll()).map(h => normalizeRecord(h));
-  state.records = state.records.filter(isVisibleToCurrentUser);
-  state.habits = state.records.filter(h => !h.deletedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  state.records = (await getAll()).map(h => normalizeRecord(h)).filter(isVisibleToCurrentUser);
+  const active = state.records.filter(h => !h.deletedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  state.habits = active.filter(h => h.recordType !== 'task');
+  state.tasks = active.filter(h => h.recordType === 'task');
   render();
 }
 function scheduleSync(delay = 700) {
@@ -148,7 +236,7 @@ function render() {
   $('todayDate').textContent = fmtDate(t); $('totalHabits').textContent = state.habits.length; $('doneToday').textContent = done;
   $('plannedToday').textContent = ' / ' + plannedList.length; $('activeStreaks').textContent = state.habits.filter(h => currentStreak(h) > 0).length;
   $('todayProgress').textContent = plannedList.length ? (done === plannedList.length ? 'Alles für heute geschafft!' : `${Math.round(done / plannedList.length * 100)} % deiner heutigen Ziele`) : 'Heute steht nichts auf dem Plan.';
-  renderHabits(); if (state.tab === 'calendar') renderCalendar(); if (state.tab === 'stats') renderStats(); renderAuthState();
+  renderHabits(); renderTasks(); if (state.tab === 'calendar') renderCalendar(); if (state.tab === 'stats') renderStats(); renderAuthState();
 }
 function renderHabits() {
   const list = $('habitList'); list.innerHTML = ''; $('emptyHabits').hidden = state.habits.length > 0;
@@ -171,10 +259,11 @@ function renderHabits() {
       return `<div class="day-cell"><div class="day-name">${fmtShort(d)}</div><div class="day-date">${d.getDate()}.</div><button class="${cls}" data-habit="${escapeHTML(h.id)}" data-date="${key(d)}" ${(!isPlan || isFuture) ? 'disabled' : ''} aria-pressed="${isDone}" aria-label="${fmtDate(d)}: ${isDone ? 'erledigt' : (isPlan ? 'offen' : 'nicht geplant')}">${mark}</button></div>`;
     }).join('');
     const kind = h.trackingType === 'quantity' ? `Menge · ${h.unit}${h.dailyTarget ? ` · Tagesziel ${formatQuantity(h.dailyTarget)} ${h.unit}` : ''}` : '';
+    const weeklyLabel = h.frequencyType === 'weekly_count' ? ' · ' + weekProgressLabel(h) : '';
     const metricStats = h.trackingType === 'quantity' ? quantityStats(h) : null;
-    const statsLine = h.trackingType === 'quantity' ? `Erfasst: ${metricStats.count} Tage · Summe ${formatQuantity(metricStats.sum)} ${h.unit} · Ø ${formatQuantity(metricStats.average)} ${h.unit} · Bestwert ${formatQuantity(metricStats.best)} ${h.unit}` : `Längste Streak: ${longestStreak(h)} · Erfüllungsquote: ${rate(h).percent}%`;
+    const statsLine = h.trackingType === 'quantity' ? `Erfasst: ${metricStats.count} Tage · Summe ${formatQuantity(metricStats.sum)} ${h.unit} · Ø ${formatQuantity(metricStats.average)} ${h.unit} · Bestwert ${formatQuantity(metricStats.best)} ${h.unit}` : (h.frequencyType === 'weekly_count' ? `Wochenziel erfüllt: ${rate(h).done}/${rate(h).total} Wochen` : `Längste Streak: ${longestStreak(h)} · Erfüllungsquote: ${rate(h).percent}%`);
     const chartAction = h.trackingType === 'quantity' ? `<button class="tiny-button" data-chart="${escapeHTML(h.id)}">Verlauf</button>` : '';
-    card.innerHTML = `<div class="habit-top"><div class="habit-name-wrap"><div class="habit-symbol" aria-hidden="true">✳</div><div><div class="habit-name">${escapeHTML(h.name)}</div><div class="habit-frequency">${h.intervalDays === 1 ? 'Jeden Tag' : `Alle ${h.intervalDays} Tage`} · Start ${fmtDate(parseKey(h.startDate))}${kind ? ` · ${escapeHTML(kind)}` : ''}</div></div></div><div class="streak"><strong>${streak}</strong><span><b class="fire">♨</b> aktuelle Streak</span></div></div><div class="habit-divider"></div><div class="week-row${h.trackingType === 'quantity' ? ' quantity-week-row' : ''}" role="group" aria-label="Wochenübersicht für ${escapeHTML(h.name)}">${days}</div><div class="habit-bottom"><span class="habit-meta">${statsLine}</span><div class="habit-actions">${chartAction}<button class="tiny-button" data-edit="${escapeHTML(h.id)}">Bearbeiten</button><button class="tiny-button" data-delete="${escapeHTML(h.id)}">Löschen</button></div></div>`;
+    card.innerHTML = `<div class="habit-top"><div class="habit-name-wrap"><div class="habit-symbol" aria-hidden="true">✳</div><div><div class="habit-name">${escapeHTML(h.name)}</div><div class="habit-frequency">${frequencyLabel(h)}${weeklyLabel} · Start ${fmtDate(parseKey(h.startDate))}${kind ? ` · ${escapeHTML(kind)}` : ''}</div></div></div><div class="streak"><strong>${streak}</strong><span><b class="fire">♨</b> ${h.frequencyType === 'weekly_count' ? 'Wochenstreak' : 'aktuelle Streak'}</span></div></div><div class="habit-divider"></div><div class="week-row${h.trackingType === 'quantity' ? ' quantity-week-row' : ''}" role="group" aria-label="Wochenübersicht für ${escapeHTML(h.name)}">${days}</div><div class="habit-bottom"><span class="habit-meta">${statsLine}</span><div class="habit-actions">${chartAction}<button class="tiny-button" data-edit="${escapeHTML(h.id)}">Bearbeiten</button><button class="tiny-button" data-delete="${escapeHTML(h.id)}">Löschen</button></div></div>`;
     list.appendChild(card);
   });
   list.querySelectorAll('[data-habit]').forEach(b => b.addEventListener('click', () => toggleCompletion(b.dataset.habit, b.dataset.date)));
@@ -183,6 +272,49 @@ function renderHabits() {
   list.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openHabit(b.dataset.edit)));
   list.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteHabit(b.dataset.delete)));
 }
+function renderTasks() {
+  const list = $('taskList');
+  list.innerHTML = '';
+  $('emptyTasks').hidden = state.tasks.length > 0;
+  if (!state.tasks.length) return;
+  const ordered = state.tasks.slice().sort((a, b) => {
+    const ad = completed(a) ? 1 : 0, bd = completed(b) ? 1 : 0;
+    if (ad !== bd) return ad - bd;
+    return (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31') || a.createdAt.localeCompare(b.createdAt);
+  });
+  for (const task of ordered) {
+    const done = completed(task), overdue = !done && task.dueDate && task.dueDate < key(today());
+    const card = document.createElement('article');
+    card.className = 'task-card' + (done ? ' task-complete' : '') + (overdue ? ' task-overdue' : '');
+    const check = document.createElement('button');
+    check.type = 'button'; check.className = 'task-check'; check.dataset.toggleTask = task.id;
+    check.setAttribute('aria-pressed', String(done));
+    check.setAttribute('aria-label', (done ? 'Aufgabe wieder öffnen: ' : 'Aufgabe erledigen: ') + task.name);
+    check.textContent = done ? '✓' : '○';
+    const body = document.createElement('div'); body.className = 'task-body';
+    const name = document.createElement('div'); name.className = 'task-name'; name.textContent = task.name;
+    body.appendChild(name);
+    if (task.description) { const note = document.createElement('p'); note.className = 'task-description'; note.textContent = task.description; body.appendChild(note); }
+    const meta = document.createElement('small'); meta.className = 'task-meta';
+    meta.textContent = task.dueDate ? (overdue ? 'Überfällig · fällig ' : 'Fällig ') + fmtDate(parseKey(task.dueDate)) : 'Kein Fälligkeitsdatum';
+    body.appendChild(meta);
+    const actions = document.createElement('div'); actions.className = 'task-actions';
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'tiny-button'; edit.dataset.edit = task.id; edit.textContent = 'Bearbeiten';
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'tiny-button'; del.dataset.delete = task.id; del.textContent = 'Löschen';
+    actions.append(edit, del); card.append(check, body, actions); list.appendChild(card);
+  }
+  list.querySelectorAll('[data-toggle-task]').forEach(button => button.addEventListener('click', () => toggleTask(button.dataset.toggleTask)));
+  list.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => openHabit(button.dataset.edit)));
+  list.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', () => deleteHabit(button.dataset.delete)));
+}
+async function toggleTask(id) {
+  const task = state.tasks.find(item => item.id === id);
+  if (!task) return;
+  const updatedAt = new Date().toISOString();
+  const completions = { ...task.completions, __task__: { done: !completed(task), updatedAt } };
+  await persistHabit({ ...task, completions });
+}
+
 async function persistHabit(h) {
   const normalized = normalizeRecord({ ...h, updatedAt: new Date().toISOString() }, state.user?.id || ownerOf(h));
   await putRecord(normalized); await refresh(); scheduleSync();
@@ -326,50 +458,98 @@ function renderQuantityChart() {
     ? `<table><caption>Erfasste Tageswerte für ${escapeHTML(habit.name)}</caption><thead><tr><th scope="col">Datum</th><th scope="col">Menge</th><th scope="col">Notiz</th></tr></thead><tbody>${entries.slice().reverse().map(entry => `<tr><td>${fmtDate(parseKey(entry.date))}</td><td>${formatQuantity(entry.value)} ${escapeHTML(habit.unit)}</td><td>${escapeHTML(entry.note)}</td></tr>`).join('')}</tbody></table>`
     : '';
 }
-function openHabit(id = null) {
-  const h = id ? state.habits.find(x => x.id === id) : null; $('habitForm').reset(); $('habitId').value = h ? h.id : '';
-  $('habitDialogTitle').textContent = h ? 'Habit bearbeiten' : 'Habit erstellen'; $('habitName').value = h ? h.name : '';
+function setEntryType() {
+  const isTask = $('entryType').value === 'task';
+  $('habitFields').hidden = isTask;
+  $('taskFields').hidden = !isTask;
+  $('habitDialogTitle').textContent = isTask ? ($('habitId').value ? 'Aufgabe bearbeiten' : 'Aufgabe erstellen') : ($('habitId').value ? 'Habit bearbeiten' : 'Habit erstellen');
+  $('habitNameLabel').textContent = isTask ? 'Aufgabe' : 'Name des Habits';
+  $('habitName').placeholder = isTask ? 'z. B. Sporttasche packen' : 'z. B. Zahnseide benutzen';
+}
+function setFrequencyFields() {
+  const type = $('habitFrequency').value;
+  $('weekdayFields').hidden = type !== 'weekdays';
+  $('weeklyTargetFields').hidden = type !== 'weekly_count';
+  $('intervalFields').hidden = type !== 'interval';
+}
+function openHabit(id = null, forcedType = null) {
+  const h = id ? state.records.find(item => item.id === id) : null;
+  $('habitForm').reset(); $('habitId').value = h ? h.id : '';
+  $('entryType').value = forcedType || h?.recordType || 'habit';
+  $('entryType').disabled = Boolean(h);
+  $('habitName').value = h ? h.name : '';
+  $('taskDescription').value = h?.description || '';
+  $('taskDueDate').value = h?.dueDate || '';
   $('habitTrackingType').value = h?.trackingType || 'checkbox';
   $('habitUnit').value = h?.unit || '';
   $('habitDailyTarget').value = h?.dailyTarget ?? '';
   $('quantityHabitFields').hidden = $('habitTrackingType').value !== 'quantity';
-  $('habitInterval').value = h ? h.intervalDays : 1; $('habitStart').value = h ? h.startDate : key(today()); $('habitDialog').showModal(); $('habitName').focus();
+  const frequency = $('habitFrequency');
+  frequency.querySelectorAll('option[data-legacy]').forEach(option => option.remove());
+  if (h?.frequencyType === 'interval') {
+    const option = document.createElement('option'); option.value = 'interval'; option.dataset.legacy = 'true';
+    option.textContent = 'Bisher: alle ' + h.intervalDays + ' Tage'; frequency.appendChild(option);
+  }
+  frequency.value = h?.frequencyType || 'daily';
+  $('habitInterval').value = h?.intervalDays || 1;
+  $('weeklyTarget').value = h?.weeklyTarget || 3;
+  document.querySelectorAll('[name="habitWeekday"]').forEach(input => { input.checked = (h?.weekdays || []).includes(Number(input.value)); });
+  if (h && !h.frequencyType && h.intervalDays > 1) {
+    const option = document.createElement('option'); option.value = 'interval'; option.dataset.legacy = 'true';
+    option.textContent = 'Bisher: alle ' + h.intervalDays + ' Tage'; frequency.appendChild(option); frequency.value = 'interval';
+  }
+  $('habitStart').value = h?.startDate || key(today());
+  setEntryType(); setFrequencyFields();
+  $('habitDialog').showModal(); $('habitName').focus();
 }
 async function saveHabit(e) {
-  e.preventDefault(); const id = $('habitId').value, name = $('habitName').value.trim();
-  const intervalDays = Number($('habitInterval').value), startDate = $('habitStart').value;
-  if (!name || !startDate || !Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365) { toast('Bitte überprüfe deine Eingaben.'); return; }
+  e.preventDefault();
+  const id = $('habitId').value, name = $('habitName').value.trim(), existing = state.records.find(item => item.id === id), now = new Date().toISOString();
+  if (!name) { $('habitName').focus(); toast('Bitte gib einen Namen ein.'); return; }
+  if ($('entryType').value === 'task') {
+    const task = existing ? { ...existing } : { id: crypto.randomUUID(), createdAt: now, updatedAt: now, completions: {}, ...(state.user ? { localOwner: state.user.id } : {}) };
+    Object.assign(task, { recordType: 'task', name, description: $('taskDescription').value.trim().slice(0, 500), dueDate: $('taskDueDate').value || '', startDate: task.startDate || key(today()), intervalDays: 1, frequencyType: 'daily', weekdays: [], weeklyTarget: 1, trackingType: 'checkbox', unit: '', dailyTarget: null, clientSchema: 3, deletedAt: undefined });
+    await persistHabit(task); $('habitDialog').close(); toast(existing ? 'Aufgabe aktualisiert' : 'Aufgabe erstellt'); return;
+  }
+  const startDate = $('habitStart').value, frequencyType = $('habitFrequency').value;
+  const intervalDays = frequencyType === 'interval' ? Number($('habitInterval').value) : 1;
+  const weekdays = frequencyType === 'weekdays' ? [...document.querySelectorAll('[name="habitWeekday"]:checked')].map(input => Number(input.value)).sort((a, b) => a - b) : [];
+  const weeklyTarget = frequencyType === 'weekly_count' ? Number($('weeklyTarget').value) : 1;
+  if (!startDate) { $('habitStart').focus(); toast('Bitte wähle den ersten Habit-Tag.'); return; }
+  if (frequencyType === 'weekdays' && !weekdays.length) { toast('Wähle mindestens einen Wochentag.'); return; }
+  if (frequencyType === 'weekly_count' && (!Number.isInteger(weeklyTarget) || weeklyTarget < 1 || weeklyTarget > 7)) { $('weeklyTarget').focus(); toast('Die Anzahl muss zwischen 1 und 7 Tagen liegen.'); return; }
+  if (frequencyType === 'interval' && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365)) { $('habitInterval').focus(); toast('Bitte überprüfe das bisherige Intervall.'); return; }
   const trackingType = $('habitTrackingType').value === 'quantity' ? 'quantity' : 'checkbox';
   const unit = trackingType === 'quantity' ? $('habitUnit').value.trim().slice(0, 24) : '';
   const targetText = $('habitDailyTarget').value.trim();
   const dailyTarget = trackingType === 'quantity' && targetText ? Number(targetText) : null;
   if (trackingType === 'quantity' && !unit) { $('habitUnit').focus(); toast('Bitte gib eine Einheit an, zum Beispiel Wiederholungen oder km.'); return; }
   if (dailyTarget !== null && (!Number.isFinite(dailyTarget) || dailyTarget <= 0)) { $('habitDailyTarget').focus(); toast('Das Tagesziel muss größer als 0 sein.'); return; }
-  const existing = state.habits.find(h => h.id === id), now = new Date().toISOString();
-  const h = existing ? { ...existing, name, intervalDays, startDate, trackingType, unit, dailyTarget, clientSchema: 2, deletedAt: undefined } : { id: crypto.randomUUID(), name, intervalDays, startDate, trackingType, unit, dailyTarget, clientSchema: 2, createdAt: now, updatedAt: now, completions: {}, ...(state.user ? { localOwner: state.user.id } : {}) };
-  await persistHabit(h); $('habitDialog').close(); toast(existing ? 'Habit aktualisiert' : 'Habit erstellt');
+  const habit = existing ? { ...existing } : { id: crypto.randomUUID(), createdAt: now, updatedAt: now, completions: {}, ...(state.user ? { localOwner: state.user.id } : {}) };
+  Object.assign(habit, { recordType: 'habit', name, intervalDays, frequencyType, weekdays, weeklyTarget, startDate, trackingType, unit, dailyTarget, description: '', dueDate: '', clientSchema: 3, deletedAt: undefined });
+  await persistHabit(habit); $('habitDialog').close(); toast(existing ? 'Habit aktualisiert' : 'Habit erstellt');
 }
 async function deleteHabit(id) {
-  const h = state.habits.find(x => x.id === id); if (!h || !confirm(`„${h.name}“ und alle zugehörigen Einträge wirklich löschen?`)) return;
-  const now = new Date().toISOString(); await persistHabit({ ...h, updatedAt: now, deletedAt: now }); toast('Habit gelöscht');
+  const h = state.records.find(x => x.id === id); if (!h || !confirm(`„${h.name}“ und alle zugehörigen Einträge wirklich löschen?`)) return;
+  const now = new Date().toISOString(); await persistHabit({ ...h, updatedAt: now, deletedAt: now }); toast(h.recordType === 'task' ? 'Aufgabe gelöscht' : 'Habit gelöscht');
 }
 function exportBackup() {
-  const backupHabits = state.habits.map(({ localOwner, deletedAt, clientSchema, ...h }) => h);
-  const payload = { app: 'HabitFlow', schemaVersion: 2, exportedAt: new Date().toISOString(), habits: backupHabits };
+  const backupHabits = state.records.filter(h => !h.deletedAt).map(({ localOwner, deletedAt, clientSchema, ...h }) => h);
+  const payload = { app: 'HabitFlow', schemaVersion: 3, exportedAt: new Date().toISOString(), habits: backupHabits };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `habitflow-backup-${key(today())}.json`; a.click(); URL.revokeObjectURL(url); toast('Backup wurde erstellt');
 }
 async function importBackup(file) {
   try {
     const data = JSON.parse(await file.text());
-    if (data.app !== 'HabitFlow' || ![1, 2].includes(data.schemaVersion) || !Array.isArray(data.habits)) throw Error('Ungültiges Backup-Format');
+    if (data.app !== 'HabitFlow' || ![1, 2, 3].includes(data.schemaVersion) || !Array.isArray(data.habits)) throw Error('Ungültiges Backup-Format');
     const now = new Date().toISOString();
     const clean = data.habits.map(h => {
       if (typeof h.id !== 'string' || typeof h.name !== 'string' || !Number.isInteger(h.intervalDays) || h.intervalDays < 1 || h.intervalDays > 365 || !/^\d{4}-\d{2}-\d{2}$/.test(h.startDate) || !h.completions || typeof h.completions !== 'object') throw Error('Das Backup enthält ungültige Habit-Daten');
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(h.id) ? h.id : crypto.randomUUID();
       return normalizeRecord({ ...h, id: uuid, name: h.name.slice(0, 60), createdAt: h.createdAt || now, updatedAt: now }, state.user?.id || null);
     });
-    if (!confirm(`Backup mit ${clean.length} Habits importieren? Deine aktuellen Habits werden ersetzt. Bei angemeldetem Konto werden entfernte Habits als Löschungen synchronisiert.`)) return;
+    if (!confirm(`Backup mit ${clean.length} Einträgen importieren? Deine aktuellen Habits und Aufgaben werden ersetzt. Bei angemeldetem Konto werden entfernte Einträge als Löschungen synchronisiert.`)) return;
     const allRecords = (await getAll()).map(h => normalizeRecord(h));
     const current = allRecords.filter(isVisibleToCurrentUser), importedIds = new Set(clean.map(h => h.id));
     const tombstones = current.filter(h => !importedIds.has(h.id)).map(h => ({ ...h, updatedAt: now, deletedAt: now }));
@@ -379,14 +559,14 @@ async function importBackup(file) {
 }
 
 function rowToHabit(row) {
-  return normalizeRecord({ id: row.id, name: row.name, intervalDays: row.interval_days, startDate: row.start_date, trackingType: row.tracking_type, unit: row.unit, dailyTarget: row.daily_target, clientSchema: row.client_schema, completions: row.completions, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at }, row.user_id);
+  return normalizeRecord({ id: row.id, recordType: row.record_type, name: row.name, description: row.description, dueDate: row.due_date, frequencyType: row.frequency_type, weekdays: row.weekdays, weeklyTarget: row.weekly_target, intervalDays: row.interval_days, startDate: row.start_date, trackingType: row.tracking_type, unit: row.unit, dailyTarget: row.daily_target, clientSchema: row.client_schema, completions: row.completions, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at }, row.user_id);
 }
 function habitToRow(h, userId = state.user.id) {
-  return { id: h.id, user_id: userId, name: h.name, interval_days: h.intervalDays, start_date: h.startDate, tracking_type: h.trackingType || 'checkbox', unit: h.unit || '', daily_target: h.dailyTarget ?? null, client_schema: 2, completions: h.completions, created_at: h.createdAt, updated_at: h.updatedAt, deleted_at: h.deletedAt || null };
+  return { id: h.id, user_id: userId, record_type: h.recordType || 'habit', name: h.name, description: h.description || '', due_date: h.dueDate || null, frequency_type: h.frequencyType || 'daily', weekdays: h.weekdays || [], weekly_target: h.weeklyTarget || 3, interval_days: h.intervalDays || 1, start_date: h.startDate, tracking_type: h.trackingType || 'checkbox', unit: h.unit || '', daily_target: h.dailyTarget ?? null, client_schema: 3, completions: h.completions, created_at: h.createdAt, updated_at: h.updatedAt, deleted_at: h.deletedAt || null };
 }
 function remoteEqual(local, remote, userId = state.user.id) {
   const a = habitToRow(local, userId), b = { ...remote };
-  return a.id === b.id && a.user_id === b.user_id && a.name === b.name && a.interval_days === b.interval_days && a.start_date === b.start_date && a.tracking_type === b.tracking_type && a.unit === b.unit && a.daily_target === b.daily_target && a.client_schema === b.client_schema && a.updated_at === b.updated_at && a.deleted_at === b.deleted_at && stableJSON(a.completions) === stableJSON(b.completions);
+  return a.id === b.id && a.user_id === b.user_id && a.record_type === b.record_type && a.name === b.name && a.description === b.description && a.due_date === b.due_date && a.frequency_type === b.frequency_type && stableJSON(a.weekdays) === stableJSON(b.weekdays) && a.weekly_target === b.weekly_target && a.interval_days === b.interval_days && a.start_date === b.start_date && a.tracking_type === b.tracking_type && a.unit === b.unit && a.daily_target === b.daily_target && a.client_schema === b.client_schema && a.updated_at === b.updated_at && a.deleted_at === b.deleted_at && stableJSON(a.completions) === stableJSON(b.completions);
 }
 async function syncNow() {
   if (!cloud || !state.user) return;
@@ -535,8 +715,9 @@ async function initCloud() {
 }
 function bind() {
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
-  $('addHabitButton').addEventListener('click', () => openHabit()); $('emptyAddButton').addEventListener('click', () => openHabit());
+  $('addHabitButton').addEventListener('click', () => openHabit()); $('emptyAddButton').addEventListener('click', () => openHabit()); $('addTaskButton').addEventListener('click', () => openHabit(null, 'task')); $('emptyTaskButton').addEventListener('click', () => openHabit(null, 'task'));
   $('habitForm').addEventListener('submit', saveHabit); $('themeToggle').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
+  $('entryType').addEventListener('change', setEntryType); $('habitFrequency').addEventListener('change', setFrequencyFields);
   $('habitTrackingType').addEventListener('change', () => { $('quantityHabitFields').hidden = $('habitTrackingType').value !== 'quantity'; });
   $('settingsButton').addEventListener('click', () => $('settingsDialog').showModal());
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));

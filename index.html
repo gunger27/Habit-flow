@@ -51,6 +51,7 @@
 
       <nav class="tabs" aria-label="Hauptnavigation">
         <button class="tab active" data-tab="habits">☷ <span>Habits</span></button>
+        <button class="tab" data-tab="tasks">✓ <span>Aufgaben</span></button>
         <button class="tab" data-tab="calendar">▦ <span>Kalender</span></button>
         <button class="tab" data-tab="stats">◫ <span>Statistiken</span></button>
       </nav>
@@ -58,13 +59,26 @@
       <section class="view active" id="habitsView">
         <div class="section-heading">
           <div><p class="eyebrow">DEINE ROUTINEN</p><h2>Habits</h2></div>
-          <button class="primary-button" id="addHabitButton">＋ Neues Habit</button>
+          <button class="primary-button" id="addHabitButton" aria-label="Habit oder Aufgabe erstellen">＋ Neu</button>
         </div>
         <div id="habitList" class="habit-list"></div>
         <div class="empty-state" id="emptyHabits" hidden>
           <div class="empty-icon">✳</div><h3>Hier beginnt deine Routine.</h3>
           <p>Erstelle dein erstes Habit und hake es ab, sobald du es erledigt hast.</p>
           <button class="primary-button" id="emptyAddButton">＋ Erstes Habit erstellen</button>
+        </div>
+      </section>
+
+      <section class="view" id="tasksView">
+        <div class="section-heading">
+          <div><p class="eyebrow">OFFENES IM BLICK</p><h2>Aufgaben</h2></div>
+          <button class="primary-button" id="addTaskButton">＋ Neue Aufgabe</button>
+        </div>
+        <div id="taskList" class="task-list"></div>
+        <div class="empty-state" id="emptyTasks" hidden>
+          <div class="empty-icon">✓</div><h3>Keine Aufgaben vorhanden.</h3>
+          <p>Erstelle eine Aufgabe mit optionaler Notiz und Fälligkeitsdatum.</p>
+          <button class="primary-button" id="emptyTaskButton">＋ Erste Aufgabe erstellen</button>
         </div>
       </section>
 
@@ -109,30 +123,67 @@
 
   <dialog id="habitDialog" class="modal">
     <form id="habitForm" method="dialog">
-      <div class="modal-heading"><div><p class="eyebrow">NEUE ROUTINE</p><h2 id="habitDialogTitle">Habit erstellen</h2></div><button type="button" class="close-button" data-close="habitDialog">×</button></div>
+      <div class="modal-heading"><div><p class="eyebrow">NEUER EINTRAG</p><h2 id="habitDialogTitle">Habit erstellen</h2></div><button type="button" class="close-button" data-close="habitDialog">×</button></div>
       <input type="hidden" id="habitId">
-      <label for="habitName">Name des Habits</label>
-      <input id="habitName" class="text-input" maxlength="60" placeholder="z. B. Zahnseide benutzen" required>
-      <label for="habitTrackingType">Wie möchtest du es erfassen?</label>
-      <select id="habitTrackingType" class="text-input">
-        <option value="checkbox">Einfach abhaken</option>
-        <option value="quantity">Menge erfassen</option>
+      <label for="entryType">Was möchtest du erstellen?</label>
+      <select id="entryType" class="text-input">
+        <option value="habit">Gewohnheit</option>
+        <option value="task">Aufgabe</option>
       </select>
-      <div id="quantityHabitFields" class="quantity-habit-fields" hidden>
-        <label for="habitUnit">Einheit</label>
-        <input id="habitUnit" class="text-input" maxlength="24" placeholder="z. B. Wiederholungen, km, Seiten">
-        <label for="habitDailyTarget">Tagesziel (optional)</label>
-        <input id="habitDailyTarget" class="text-input" type="number" min="0.01" step="any" inputmode="decimal" placeholder="z. B. 10">
-        <p class="field-hint">Ohne Ziel gilt ein Tag mit einem Wert über 0 als erledigt. Mit Ziel zählt er ab dem Zielwert als erledigt; Teilwerte bleiben gespeichert.</p>
+      <label id="habitNameLabel" for="habitName">Name des Habits</label>
+      <input id="habitName" class="text-input" maxlength="60" placeholder="z. B. Zahnseide benutzen" required>
+      <div id="habitFields">
+        <label for="habitTrackingType">Wie möchtest du es erfassen?</label>
+        <select id="habitTrackingType" class="text-input">
+          <option value="checkbox">Einfach abhaken</option>
+          <option value="quantity">Menge erfassen</option>
+        </select>
+        <div id="quantityHabitFields" class="quantity-habit-fields" hidden>
+          <label for="habitUnit">Einheit</label>
+          <input id="habitUnit" class="text-input" maxlength="24" placeholder="z. B. Wiederholungen, km, Seiten">
+          <label for="habitDailyTarget">Tagesziel (optional)</label>
+          <input id="habitDailyTarget" class="text-input" type="number" min="0.01" step="any" inputmode="decimal" placeholder="z. B. 10">
+          <p class="field-hint">Ohne Ziel gilt ein Tag mit einem Wert über 0 als erledigt. Mit Ziel zählt er ab dem Zielwert als erledigt; Teilwerte bleiben gespeichert.</p>
+        </div>
+        <label for="habitFrequency">Wie oft möchtest du es machen?</label>
+        <select id="habitFrequency" class="text-input">
+          <option value="daily">Jeden Tag</option>
+          <option value="weekdays">Bestimmte Wochentage</option>
+          <option value="weekly_count">Anzahl Tage pro Woche</option>
+        </select>
+        <fieldset id="weekdayFields" class="weekday-fields" hidden>
+          <legend>Wähle die Wochentage</legend>
+          <label><input type="checkbox" name="habitWeekday" value="1"> Mo</label>
+          <label><input type="checkbox" name="habitWeekday" value="2"> Di</label>
+          <label><input type="checkbox" name="habitWeekday" value="3"> Mi</label>
+          <label><input type="checkbox" name="habitWeekday" value="4"> Do</label>
+          <label><input type="checkbox" name="habitWeekday" value="5"> Fr</label>
+          <label><input type="checkbox" name="habitWeekday" value="6"> Sa</label>
+          <label><input type="checkbox" name="habitWeekday" value="7"> So</label>
+        </fieldset>
+        <div id="weeklyTargetFields" class="weekly-target-fields" hidden>
+          <label for="weeklyTarget">Wie oft pro Woche?</label>
+          <div class="interval-row"><input id="weeklyTarget" class="number-input" type="number" min="1" max="7" value="3"><span>Tage pro Woche</span></div>
+          <p class="field-hint">Du kannst die Tage frei wählen. Der Wochenfortschritt zählt von Montag bis Sonntag.</p>
+        </div>
+        <div id="intervalFields" hidden>
+          <label for="habitInterval">Bisheriges Intervall</label>
+          <div class="interval-row"><span>Alle</span><input id="habitInterval" class="number-input" type="number" min="1" max="365" value="1"><span>Tage</span></div>
+        </div>
+        <label for="habitStart">Erster geplanter Tag</label>
+        <input id="habitStart" class="text-input" type="date">
       </div>
-      <label for="habitInterval">Wie oft möchtest du es machen?</label>
-      <div class="interval-row"><span>Alle</span><input id="habitInterval" class="number-input" type="number" min="1" max="365" value="1" required><span>Tage</span></div>
-      <p class="field-hint">Beispiele: 1 = täglich · 2 = jeden zweiten Tag · 7 = einmal pro Woche.</p>
-      <label for="habitStart">Erster geplanter Tag</label>
-      <input id="habitStart" class="text-input" type="date" required>
+      <div id="taskFields" hidden>
+        <label for="taskDescription">Notiz (optional)</label>
+        <textarea id="taskDescription" class="text-input" maxlength="500" rows="3" placeholder="Zusätzliche Details"></textarea>
+        <label for="taskDueDate">Fällig am (optional)</label>
+        <input id="taskDueDate" class="text-input" type="date">
+      </div>
       <div class="modal-actions"><button type="button" class="secondary-button" data-close="habitDialog">Abbrechen</button><button class="primary-button" type="submit">Speichern</button></div>
     </form>
   </dialog>
+
+
 
   <dialog id="quantityDialog" class="modal quantity-dialog" aria-labelledby="quantityDialogTitle">
     <div class="modal-heading"><div><p class="eyebrow">MESSWERTE</p><h2 id="quantityDialogTitle">Verlauf</h2></div><button type="button" class="close-button" data-close="quantityDialog" aria-label="Verlauf schließen">×</button></div>
