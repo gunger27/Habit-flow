@@ -242,3 +242,10 @@ textarea.text-input{resize:vertical;min-height:88px}
 .quantity-progress-button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .quantity-card-count{max-width:90px;color:var(--muted);font-size:10px;font-weight:700;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 @media(max-width:650px){.quantity-progress-button{width:44px;height:44px}.quantity-card-control{min-width:52px}.quantity-card-count{font-size:9px}}
+
+
+/* Show the recorded amount on every day in quantity habit history */
+.history-day.quantity-history-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;min-height:66px}
+.history-quantity-value{font-size:13px;line-height:1.2;font-weight:800}
+.history-day .history-quantity-unit{font-size:8px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-day.done .history-quantity-unit{color:#10241c}
