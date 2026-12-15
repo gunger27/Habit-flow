@@ -218,12 +218,12 @@ textarea.text-input{resize:vertical;min-height:88px}
 /* Rainbow all-habits streak in the calendar */
 .calendar-streak{position:relative;display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:17px 19px;border:1px solid transparent;border-radius:16px;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(110deg,#ff4d6d,#ff9f43,#ffe45e,#45d483,#36c5f0,#8b5cf6,#ff4dca) border-box;overflow:hidden}
 .calendar-streak:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#ff4d6d14,#ff9f4314,#ffe45e14,#45d48314,#36c5f014,#8b5cf614,#ff4dca14);pointer-events:none}
-.calendar-streak-icon{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#ff4d6d,#ff9f43,#ffe45e,#45d483,#36c5f0,#8b5cf6,#ff4dca);background-size:250% 250%;color:#fff;font-size:30px;text-shadow:0 2px 8px #0005;box-shadow:0 5px 22px #a855f755;animation:rainbow-shift 5s ease infinite}
+.calendar-streak-icon{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;border-radius:16px;background:transparent;box-shadow:none}.calendar-streak-icon svg{display:block;width:42px;height:42px;filter:drop-shadow(0 3px 5px #0002)}
 .calendar-streak-copy{position:relative;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 10px}
 .calendar-streak-copy strong{font-size:clamp(23px,4vw,31px);font-weight:900;line-height:1.15;letter-spacing:-.8px;background:linear-gradient(90deg,#ff6685,#ffad55,#e5c84c,#4dcf91,#43bce8,#a58af8,#f06ac8);background-clip:text;-webkit-background-clip:text;color:transparent}
 .calendar-streak-copy>span{font-size:12px;font-weight:800;letter-spacing:.3px}
 .calendar-streak-copy p{grid-column:1/-1;margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
-.calendar-streak:not(.is-active) .calendar-streak-icon{filter:saturate(.45);opacity:.75}
+.calendar-streak:not(.is-active) .calendar-streak-icon svg{filter:grayscale(.45) drop-shadow(0 3px 5px #0002);opacity:.75}
 @keyframes rainbow-shift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
-@media(max-width:520px){.calendar-streak{gap:12px;padding:14px}.calendar-streak-icon{flex-basis:46px;width:46px;height:46px;font-size:25px}.calendar-streak-copy{grid-template-columns:1fr;gap:2px}.calendar-streak-copy>span{font-size:11px}.calendar-streak-copy p{font-size:10px}}
+@media(max-width:520px){.calendar-streak{gap:12px;padding:14px}.calendar-streak-icon{flex-basis:46px;width:46px;height:46px}.calendar-streak-icon svg{width:38px;height:38px}.calendar-streak-copy{grid-template-columns:1fr;gap:2px}.calendar-streak-copy>span{font-size:11px}.calendar-streak-copy p{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.calendar-streak-icon{animation:none}}
