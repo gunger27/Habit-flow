@@ -196,6 +196,16 @@
     <p id="quantityPeriodLabel" class="field-hint"></p><div id="quantitySummary" class="quantity-summary" aria-live="polite"></div><figure id="quantityChart" class="quantity-chart"></figure>
   </dialog>
 
+  <dialog id="quantityEditDialog" class="modal quantity-edit-dialog" aria-labelledby="quantityEditTitle">
+    <form id="quantityEditForm" method="dialog">
+      <div class="quantity-edit-grabber"></div>
+      <div class="modal-heading"><div><p class="eyebrow">MENGE ANPASSEN</p><h2 id="quantityEditTitle">Habit</h2><p id="quantityEditDate" class="field-hint"></p></div><button type="button" class="close-button" data-close="quantityEditDialog" aria-label="Schließen">×</button></div>
+      <div class="quantity-stepper"><button type="button" id="quantityEditMinus" aria-label="Eins abziehen">−</button><label class="quantity-edit-number"><input id="quantityEditValue" type="number" min="0" step="any" inputmode="decimal" required><span id="quantityEditUnit"></span></label><button type="button" id="quantityEditPlus" aria-label="Eins hinzufügen">+</button></div>
+      <label class="quantity-edit-note" for="quantityEditNote">Notiz (optional)</label><input id="quantityEditNote" class="text-input" type="text" maxlength="240">
+      <div class="modal-actions"><button type="button" class="secondary-button" data-close="quantityEditDialog">Abbrechen</button><button class="primary-button" type="submit">Speichern</button></div>
+    </form>
+  </dialog>
+
   <dialog id="settingsDialog" class="modal">
     <div class="modal-heading"><div><p class="eyebrow">DEINE DATEN</p><h2>Backup & Einstellungen</h2></div><button class="close-button" data-close="settingsDialog">×</button></div>
     <p class="settings-copy">Deine Habits werden zuerst auf diesem Gerät gespeichert. Melde dich mit demselben HabitFlow-Konto auf deinen Geräten an, um sie automatisch zu synchronisieren. Ein eigenes Supabase-Konto oder einen API-Schlüssel brauchst du dafür nicht.</p>
