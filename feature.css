@@ -303,3 +303,15 @@ textarea.text-input{resize:vertical;min-height:88px}
 /* Highlight the habit holding the all-time streak record */
 .stat-longest-streak{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .stat-longest-streak .stat-streak-habit{font-size:13px;font-weight:650;color:var(--muted);overflow-wrap:anywhere}
+
+
+/* Daily quotation card */
+.daily-quote{position:relative;display:flex;align-items:flex-start;gap:15px;margin:18px 0 24px;padding:17px 20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 10%,var(--surface)),var(--surface) 72%);overflow:hidden}
+.daily-quote-mark{flex:0 0 36px;color:var(--accent);font-family:Georgia,serif;font-size:58px;font-weight:800;line-height:.95;opacity:.8}
+.daily-quote-content{min-width:0}
+.daily-quote-content .eyebrow{margin:0 0 7px;font-size:9px;letter-spacing:1.2px}
+.daily-quote blockquote{margin:0;font-size:clamp(15px,2.2vw,19px);font-weight:750;line-height:1.45;letter-spacing:-.2px}
+.daily-quote-attribution{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 9px;margin-top:10px}
+.daily-quote-attribution strong{font-size:12px}
+.daily-quote-attribution span{color:var(--muted);font-size:10px}
+@media(max-width:520px){.daily-quote{gap:9px;padding:14px}.daily-quote-mark{flex-basis:27px;font-size:47px}.daily-quote-attribution{gap:3px 7px}}
