@@ -39,7 +39,6 @@ function renderDailyQuote() {
   const quote = DAILY_QUOTES[dayNumber % DAILY_QUOTES.length];
   $('dailyQuoteText').textContent = '„' + quote.text + '“';
   $('dailyQuoteAuthor').textContent = quote.author;
-  $('dailyQuoteSource').textContent = quote.source + ' · sinngemäß übersetzt';
 }
 
 const SyncCore = window.HabitFlowSyncCore;
