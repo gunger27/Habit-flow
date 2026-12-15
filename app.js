@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const state = {
   records: [], habits: [], tasks: [], user: null, tab: 'habits',
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 30
+  selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 12
 };
 const pad = n => String(n).padStart(2, '0');
 const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -386,7 +386,7 @@ function dayTotals(date) {
   return { planned: plannedHabits.length, done, open: plannedHabits.length - done };
 }
 function renderCalendar() {
-  $('calendarMonth').textContent = fmtMonth(state.month); $('yearTitle').textContent = String(today().getFullYear());
+  $('calendarMonth').textContent = fmtMonth(state.month);
   const grid = $('calendarGrid'); grid.innerHTML = '';
   ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach(w => { const el = document.createElement('div'); el.className = 'calendar-weekday'; el.textContent = w; grid.appendChild(el); });
   const first = new Date(state.month.getFullYear(), state.month.getMonth(), 1, 12), offset = (first.getDay() + 6) % 7;
@@ -413,7 +413,7 @@ function renderCalendar() {
   }
   $('calendarSummary').textContent = `${monthDone} von ${monthPlanned} geplanten Habit-Terminen bis heute erledigt`;
   grid.querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { state.selectedDate = b.dataset.day; renderCalendar(); }));
-  renderDayDetail(); renderYear();
+  renderDayDetail();
 }
 function renderDayDetail() {
   const detail = $('dayDetail'); if (!state.selectedDate) state.selectedDate = key(today());
@@ -442,60 +442,53 @@ function renderDayDetail() {
     saveQuantity(id, state.selectedDate, value.value, note.value).catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
   }));
 }
-function renderYear() {
-  const grid = $('yearGrid'); grid.innerHTML = ''; const year = today().getFullYear();
-  const monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-  for (let m = 0; m < 12; m++) {
-    const wrap = document.createElement('div'); wrap.className = 'year-month-wrap';
-    wrap.innerHTML = `<div class="year-month-label">${monthNames[m]}</div>`;
-    const cells = document.createElement('div'); cells.className = 'year-month';
-    const first = new Date(year, m, 1, 12), offset = (first.getDay() + 6) % 7;
-    for (let i = 0; i < offset; i++) { const e = document.createElement('i'); e.className = 'year-cell spacer'; cells.appendChild(e); }
-    const len = new Date(year, m + 1, 0).getDate();
-    for (let n = 1; n <= len; n++) {
-      const d = new Date(year, m, n, 12), totals = dayTotals(d), e = document.createElement('i'); e.className = 'year-cell';
-      if (d > today()) e.classList.add('future');
-      else if (!totals.planned) e.classList.add('inactive');
-      else if (totals.done === 0) e.classList.add('missed');
-      else e.classList.add(`level-${Math.min(4, Math.ceil((totals.done / totals.planned) * 4))}`);
-      e.title = `${key(d)} · ${totals.done} erledigt · ${totals.open} offen · ${totals.planned} geplant`;
-      cells.appendChild(e);
-    }
-    wrap.appendChild(cells); grid.appendChild(wrap);
-  }
-}
 function renderStats() {
   const habits = state.habits, all = habits.reduce((a, h) => { const r = rate(h); a.done += r.done; a.total += r.total; return a; }, { done: 0, total: 0 });
   const pct = all.total ? Math.round(all.done / all.total * 100) : 0, longest = habits.reduce((m, h) => Math.max(m, longestStreak(h)), 0);
   $('statsOverview').innerHTML = `<div class="stat-tile"><span class="stat-label">Gesamte Erfüllungsquote</span><strong>${pct}%</strong></div><div class="stat-tile"><span class="stat-label">Erledigte Einheiten</span><strong>${all.done}</strong></div><div class="stat-tile"><span class="stat-label">Längste Streak</span><strong>${longest}</strong></div>`;
   const list = $('statsList'); list.innerHTML = '';
   if (!habits.length) { list.innerHTML = '<p class="muted">Noch keine Daten. Füge ein Habit hinzu.</p>'; return; }
-  habits.forEach(h => { const r = rate(h), row = document.createElement('div'); row.className = 'stats-row'; row.innerHTML = `<div class="stats-habit">${escapeHTML(h.name)}<div class="muted small">Aktuell: ${currentStreak(h)} · Rekord: ${longestStreak(h)}</div></div><div class="progress-track"><div class="progress-fill" style="width:${r.percent}%"></div></div><div class="stats-number">${r.percent}%</div><div class="stats-number">${r.done}/${r.total}</div>`; list.appendChild(row); });
+  habits.forEach(h => {
+    const r = rate(h), row = document.createElement('button');
+    row.type = 'button'; row.className = 'stats-row stats-row-button';
+    row.setAttribute('aria-label', h.trackingType === 'quantity' ? `Statistik und Mengenverlauf für ${h.name} öffnen` : `Statistik für ${h.name}`);
+    row.innerHTML = `<div class="stats-habit">${escapeHTML(h.name)}<div class="muted small">${h.trackingType === 'quantity' ? 'Mengenverlauf ansehen · ' + escapeHTML(h.unit) : 'Aktuell: ' + currentStreak(h) + ' · Rekord: ' + longestStreak(h)}</div></div><div class="progress-track"><div class="progress-fill" style="width:${r.percent}%"></div></div><div class="stats-number">${r.percent}%</div><div class="stats-number">${r.done}/${r.total}</div>`;
+    row.addEventListener('click', () => {
+      if (h.trackingType === 'quantity') openQuantityChart(h.id);
+      else toast('Für dieses Habit werden keine Mengenwerte erfasst.');
+    });
+    list.appendChild(row);
+  });
 }
 function renderQuantityChart() {
   const habit = state.habits.find(item => item.id === state.quantityHabitId);
   if (!habit) return;
-  const period = [30, 90, 365].includes(state.quantityPeriod) ? state.quantityPeriod : 30;
-  const end = today(), start = addDays(end, -(period - 1)), entries = measurementEntries(habit, start, end);
-  const stats = SyncCore.measurementStats(entries.map(entry => entry.event));
-  $('quantityDialogTitle').textContent = `${habit.name} · Verlauf`;
-  $('quantityPeriodLabel').textContent = `${fmtDate(start)} – ${fmtDate(end)} · nur geplante Tage · Ø wird über Tage mit eingetragenem Wert berechnet`;
-  $('quantitySummary').innerHTML = `<div><span>Summe</span><strong>${formatQuantity(stats.sum)} ${escapeHTML(habit.unit)}</strong></div><div><span>Durchschnitt</span><strong>${formatQuantity(stats.average)} ${escapeHTML(habit.unit)}</strong></div><div><span>Bestwert</span><strong>${formatQuantity(stats.best)} ${escapeHTML(habit.unit)}</strong></div><div><span>Erfasst</span><strong>${stats.count} Tage</strong></div>`;
-  const width = 640, height = 250, left = 52, right = 616, top = 22, bottom = 208, plotWidth = right - left, plotHeight = bottom - top;
-  const maximum = Math.max(1, habit.dailyTarget || 0, ...entries.map(entry => entry.value)) * 1.12;
-  const xFor = date => left + (period <= 1 ? 0 : dayDiff(parseKey(date), start) / (period - 1)) * plotWidth;
+  const period = [6, 12].includes(state.quantityPeriod) ? state.quantityPeriod : 12;
+  const end = today(), firstMonth = new Date(end.getFullYear(), end.getMonth() - period + 1, 1, 12);
+  const months = Array.from({ length: period }, (_, i) => new Date(firstMonth.getFullYear(), firstMonth.getMonth() + i, 1, 12));
+  const monthly = months.map(month => {
+    const prefix = `${month.getFullYear()}-${pad(month.getMonth() + 1)}-`;
+    const entries = Object.entries(habit.completions).filter(([date, event]) => date.startsWith(prefix) && !event?.deleted && typeof event?.value === 'number' && Number.isFinite(event.value));
+    return { month, total: entries.reduce((sum, [, event]) => sum + event.value, 0), count: entries.length };
+  });
+  const totals = monthly.map(item => item.total), total = totals.reduce((sum, value) => sum + value, 0);
+  const best = Math.max(0, ...totals), nonEmpty = monthly.filter(item => item.count);
+  const first = nonEmpty[0], last = nonEmpty[nonEmpty.length - 1];
+  const change = first && last && first !== last ? last.total - first.total : 0;
+  $('quantityDialogTitle').textContent = `${habit.name} · Monatsverlauf`;
+  $('quantityPeriodLabel').textContent = `Gesamtmenge pro Monat · letzte ${period} Monate · Einheit: ${habit.unit}`;
+  $('quantitySummary').innerHTML = `<div><span>Gesamt</span><strong>${formatQuantity(total)} ${escapeHTML(habit.unit)}</strong></div><div><span>Stärkster Monat</span><strong>${formatQuantity(best)} ${escapeHTML(habit.unit)}</strong></div><div><span>Monate erfasst</span><strong>${nonEmpty.length} / ${period}</strong></div><div><span>Entwicklung</span><strong>${first && last ? (change > 0 ? '+' : '') + formatQuantity(change) + ' ' + escapeHTML(habit.unit) : 'Noch offen'}</strong></div>`;
+  const width = 640, height = 250, left = 55, right = 616, top = 22, bottom = 208, plotWidth = right - left, plotHeight = bottom - top;
+  const maximum = Math.max(1, ...totals) * 1.12;
+  const xFor = index => left + (period <= 1 ? 0 : index / (period - 1)) * plotWidth;
   const yFor = value => bottom - (value / maximum) * plotHeight;
-  const yTicks = [0, maximum / 2, maximum];
-  const grid = yTicks.map(value => `<line x1="${left}" y1="${yFor(value)}" x2="${right}" y2="${yFor(value)}" class="chart-gridline"/><text x="${left - 8}" y="${yFor(value) + 4}" text-anchor="end" class="chart-label">${formatQuantity(value)}</text>`).join('');
-  const points = entries.map(entry => `${xFor(entry.date).toFixed(1)},${yFor(entry.value).toFixed(1)}`).join(' ');
-  const line = entries.length > 1 ? `<polyline points="${points}" class="chart-line"/>` : '';
-  const circles = entries.map(entry => `<circle cx="${xFor(entry.date).toFixed(1)}" cy="${yFor(entry.value).toFixed(1)}" r="4" class="chart-point"><title>${fmtDate(parseKey(entry.date))}: ${formatQuantity(entry.value)} ${escapeHTML(habit.unit)}${entry.note ? ` · ${escapeHTML(entry.note)}` : ''}</title></circle>`).join('');
-  const target = habit.dailyTarget ? `<line x1="${left}" y1="${yFor(habit.dailyTarget)}" x2="${right}" y2="${yFor(habit.dailyTarget)}" class="chart-target"/><text x="${right}" y="${yFor(habit.dailyTarget) - 5}" text-anchor="end" class="chart-target-label">Ziel ${formatQuantity(habit.dailyTarget)}</text>` : '';
-  const dateTicks = [start, addDays(start, Math.floor((period - 1) / 2)), end].map(date => `<text x="${left + (dayDiff(date, start) / (period - 1 || 1)) * plotWidth}" y="${bottom + 23}" text-anchor="middle" class="chart-label">${new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit' }).format(date)}</text>`).join('');
-  $('quantityChart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="quantityChartTitle quantityChartDesc"><title id="quantityChartTitle">${escapeHTML(habit.name)}: Mengenverlauf</title><desc id="quantityChartDesc">Tageswerte in ${escapeHTML(habit.unit)} für die letzten ${period} Tage. Die Tabelle darunter enthält alle eingetragenen Werte.</desc>${grid}${target}<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" class="chart-axis"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" class="chart-axis"/>${line}${circles}${dateTicks}</svg>${entries.length ? '' : '<p class="muted">In diesem Zeitraum wurden noch keine Mengen eingetragen.</p>'}`;
-  $('quantityDataTable').innerHTML = entries.length
-    ? `<table><caption>Erfasste Tageswerte für ${escapeHTML(habit.name)}</caption><thead><tr><th scope="col">Datum</th><th scope="col">Menge</th><th scope="col">Notiz</th></tr></thead><tbody>${entries.slice().reverse().map(entry => `<tr><td>${fmtDate(parseKey(entry.date))}</td><td>${formatQuantity(entry.value)} ${escapeHTML(habit.unit)}</td><td>${escapeHTML(entry.note)}</td></tr>`).join('')}</tbody></table>`
-    : '';
+  const grid = [0, maximum / 2, maximum].map(value => `<line x1="${left}" y1="${yFor(value)}" x2="${right}" y2="${yFor(value)}" class="chart-gridline"/><text x="${left - 8}" y="${yFor(value) + 4}" text-anchor="end" class="chart-label">${formatQuantity(value)}</text>`).join('');
+  const points = monthly.map((item, index) => `${xFor(index).toFixed(1)},${yFor(item.total).toFixed(1)}`).join(' ');
+  const line = monthly.length > 1 ? `<polyline points="${points}" class="chart-line"/>` : '';
+  const circles = monthly.map((item, index) => `<circle cx="${xFor(index)}" cy="${yFor(item.total)}" r="4" class="chart-point"><title>${fmtMonth(item.month)}: ${formatQuantity(item.total)} ${escapeHTML(habit.unit)} (${item.count} Einträge)</title></circle>`).join('');
+  const ticks = monthly.map((item, index) => (index % (period === 12 ? 2 : 1) === 0 || index === period - 1) ? `<text x="${xFor(index)}" y="${bottom + 23}" text-anchor="middle" class="chart-label">${new Intl.DateTimeFormat('de-DE', { month: 'short' }).format(item.month)}</text>` : '').join('');
+  $('quantityChart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="quantityChartTitle quantityChartDesc"><title id="quantityChartTitle">${escapeHTML(habit.name)}: monatliche Gesamtmenge</title><desc id="quantityChartDesc">Summe der erfassten Werte je Monat in ${escapeHTML(habit.unit)}.</desc>${grid}<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" class="chart-axis"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" class="chart-axis"/>${line}${circles}${ticks}</svg>${nonEmpty.length ? '' : '<p class="muted">Bisher wurden noch keine Mengenwerte eingetragen.</p>'}`;
+  $('quantityDataTable').innerHTML = `<div class="quantity-data-table"><table><caption>Monatliche Werte für ${escapeHTML(habit.name)}</caption><thead><tr><th scope="col">Monat</th><th scope="col">Gesamt</th><th scope="col">Einträge</th></tr></thead><tbody>${monthly.slice().reverse().map(item => `<tr><td>${fmtMonth(item.month)}</td><td>${formatQuantity(item.total)} ${escapeHTML(habit.unit)}</td><td>${item.count}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function setEntryType() {
   const isTask = $('entryType').value === 'task';
