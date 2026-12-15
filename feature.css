@@ -298,3 +298,8 @@ textarea.text-input{resize:vertical;min-height:88px}
 .history-calendar-day.future{opacity:.3;cursor:default}
 .history-calendar-empty{min-height:1px}
 @media(max-width:650px){.history-weekdays{gap:3px;font-size:9px}.history-grid.history-calendar-grid{gap:3px}.history-calendar-day{min-height:48px}.history-day.quantity-history-day.history-calendar-day{min-height:58px;padding:4px 1px}.history-calendar-day .history-date{font-size:10px}.history-calendar-day .history-quantity-value{font-size:12px!important}.history-calendar-day .history-quantity-unit{font-size:7px!important}}
+
+
+/* Highlight the habit holding the all-time streak record */
+.stat-longest-streak{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.stat-longest-streak .stat-streak-habit{font-size:13px;font-weight:650;color:var(--muted);overflow-wrap:anywhere}
