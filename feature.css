@@ -278,3 +278,8 @@ textarea.text-input{resize:vertical;min-height:88px}
 .quantity-edit-dialog .modal-actions{margin-top:20px}
 @keyframes quantity-sheet-in{from{transform:translateY(35px);opacity:.7}to{transform:translateY(0);opacity:1}}
 @media(max-width:500px){.quantity-edit-dialog{width:100%;max-width:none;padding:16px 18px max(22px,env(safe-area-inset-bottom))}.quantity-stepper{grid-template-columns:52px minmax(0,1fr) 52px;gap:9px;padding:12px}.quantity-stepper>button{width:48px;height:48px}}
+
+/* Hide native number-input spinner arrows; the custom +/- controls are sufficient. */
+.quantity-edit-number input::-webkit-outer-spin-button,
+.quantity-edit-number input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.quantity-edit-number input[type=number]{-moz-appearance:textfield;appearance:textfield}
