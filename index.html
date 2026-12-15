@@ -183,16 +183,11 @@
 
   <dialog id="quantityDialog" class="modal quantity-dialog" aria-labelledby="quantityDialogTitle">
     <div class="modal-heading"><div><p class="eyebrow">MESSWERTE</p><h2 id="quantityDialogTitle">Verlauf</h2></div><button type="button" class="close-button" data-close="quantityDialog" aria-label="Verlauf schließen">×</button></div>
-    <div id="quantityPeriods" class="quantity-periods" role="group" aria-label="Zeitraum auswählen">
-      <button type="button" class="secondary-button" data-period="90">3 Monate</button>
-      <button type="button" class="secondary-button active" data-period="180" aria-pressed="true">6 Monate</button>
-      <button type="button" class="secondary-button" data-period="365">12 Monate</button>
-    </div>
-    <p id="quantityPeriodLabel" class="field-hint"></p>
-    <div id="quantitySummary" class="quantity-summary" aria-live="polite"></div>
-    <figure id="quantityChart" class="quantity-chart"></figure>
-    <div id="quantityDataTable" class="quantity-data-table"></div>
     <section class="habit-history"><h3>Vergangene Tage</h3><p class="field-hint">Klicke einen Tag an, um ihn zu ändern.</p><div id="habitHistory"></div></section>
+    <div id="quantityPeriods" class="quantity-periods" aria-label="Zeitraum einstellen">
+      <label for="quantityPeriodRange">Zeitraum</label><input id="quantityPeriodRange" type="range" min="30" max="365" step="15" value="180"><output id="quantityPeriodValue" for="quantityPeriodRange">180 Tage</output>
+    </div>
+    <p id="quantityPeriodLabel" class="field-hint"></p><div id="quantitySummary" class="quantity-summary" aria-live="polite"></div><figure id="quantityChart" class="quantity-chart"></figure>
   </dialog>
 
   <dialog id="settingsDialog" class="modal">
