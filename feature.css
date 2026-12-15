@@ -152,3 +152,26 @@ textarea.text-input{resize:vertical;min-height:88px}
 #habitFields[hidden],#taskFields[hidden],#weekdayFields[hidden],#weeklyTargetFields[hidden],#intervalFields[hidden]{display:none!important}
 
 @media(max-width:650px){.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.tab{padding:10px 4px;font-size:12px;white-space:nowrap}}
+
+
+/* Six-month activity grid on each habit card */
+.habit-grid-scroll{max-width:100%;overflow-x:auto;padding:2px 0 5px;scrollbar-width:thin}
+.habit-grid{display:grid;grid-template-columns:25px repeat(var(--habit-weeks),minmax(12px,1fr));grid-template-rows:16px repeat(7,14px);gap:4px;min-width:0}
+.habit-grid-month{font-size:9px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:visible}
+.habit-grid-weekday{font-size:9px;line-height:14px;color:var(--muted);align-self:center}
+.habit-grid-day{width:100%;min-width:0;height:14px;padding:0;border:1px solid transparent;border-radius:3px;background:var(--surface3);color:transparent;font-size:9px;line-height:1;display:grid;place-items:center}
+.habit-grid-day.done{background:var(--green);border-color:var(--green);color:#10241c}
+.habit-grid-day.partial{background:color-mix(in srgb,var(--orange) 65%,var(--surface3));border-color:var(--orange);color:var(--text)}
+.habit-grid-day.rest{opacity:.42}
+.habit-grid-day.future{opacity:.25}
+.habit-grid-day:disabled{cursor:default}
+.habit-grid-day:not(:disabled){cursor:pointer}
+.habit-grid-day:not(:disabled):hover{outline:2px solid var(--accent);outline-offset:1px}
+.habit-grid-day:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.habit-grid-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:9px}
+.habit-grid-legend span{display:inline-flex;align-items:center;gap:5px}
+.legend-square{width:9px;height:9px;border-radius:2px;background:var(--surface3)}
+.legend-square.done{background:var(--green)}
+.legend-square.open{background:var(--surface3);border:1px solid var(--line)}
+.legend-square.rest{opacity:.35}
+@media(max-width:650px){.habit-grid{grid-template-columns:22px repeat(var(--habit-weeks),minmax(11px,1fr));grid-template-rows:15px repeat(7,13px);gap:3px}.habit-grid-day{height:13px;border-radius:3px}.habit-grid-month,.habit-grid-weekday{font-size:8px}.habit-grid-legend{gap:9px;font-size:8px}}
