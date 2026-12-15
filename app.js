@@ -284,7 +284,12 @@ function renderHabits() {
 
     const kind = h.trackingType === 'quantity' ? 'Menge · ' + h.unit + (h.dailyTarget ? ' · Tagesziel ' + formatQuantity(h.dailyTarget) + ' ' + h.unit : '') : '';
     const weeklyLabel = h.frequencyType === 'weekly_count' ? ' · ' + weekProgressLabel(h) : '';
-    const checkButton = '<button type="button" class="habit-check-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-pressed="' + isTodayDone + '" aria-label="' + (isTodayDone ? 'Heutigen Tag als nicht erledigt markieren' : 'Habit für heute abhaken') + '" title="' + (isTodayDone ? 'Für heute erledigt' : 'Für heute abhaken') + '">✓</button>';
+    const todayEntry = h.completions[todayKey];
+    const todayValue = typeof todayEntry?.value === 'number' && !todayEntry.deleted ? todayEntry.value : 0;
+    const quantityTarget = h.dailyTarget || 1;
+    const quantityProgress = Math.min(100, Math.max(0, todayValue / quantityTarget * 100));
+    const quantityControl = '<div class="quantity-card-control"><button type="button" class="quantity-progress-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" style="--progress:' + quantityProgress + '%" ' + (!isTodayPlanned || isTodayDone ? 'disabled' : '') + ' aria-label="' + (isTodayDone ? 'Tagesziel erreicht' : 'Eine ' + escapeHTML(h.unit || 'Einheit') + ' hinzufügen') + '" title="' + (isTodayDone ? 'Tagesziel erreicht' : 'Fortschritt erhöhen') + '"><span>' + (isTodayDone ? '✓' : '+') + '</span></button><span class="quantity-card-count">' + formatQuantity(todayValue) + (h.dailyTarget ? ' / ' + formatQuantity(h.dailyTarget) : '') + ' ' + escapeHTML(h.unit) + '</span></div>';
+    const checkButton = h.trackingType === 'quantity' ? quantityControl : '<button type="button" class="habit-check-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-pressed="' + isTodayDone + '" aria-label="' + (isTodayDone ? 'Heutigen Tag als nicht erledigt markieren' : 'Habit für heute abhaken') + '" title="' + (isTodayDone ? 'Für heute erledigt' : 'Für heute abhaken') + '">✓</button>';
 
     card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-streak-badge" aria-label="Aktuelle Streak: ' + streak + '">' + streak + ' <span>🔥</span></div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div>' + checkButton + '</div><div class="habit-divider"></div><div class="habit-grid-scroll" role="img" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-bottom"><span class="habit-meta"></span><div class="habit-actions"><button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button></div></div>';
     list.appendChild(card);
@@ -296,9 +301,9 @@ function renderHabits() {
     if (!h || !planned(h, today())) return;
     if (h.trackingType === 'quantity') {
       const entry = h.completions[todayKey];
-      const current = typeof entry?.value === 'number' && !entry.deleted ? String(entry.value) : '';
-      const value = window.prompt('Menge für ' + h.name + ' heute (' + h.unit + '):', current);
-      if (value !== null) saveQuantity(h.id, todayKey, value, entry?.note || '').catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
+      const current = typeof entry?.value === 'number' && !entry.deleted ? entry.value : 0;
+      if (completed(h, today())) return;
+      saveQuantity(h.id, todayKey, current + 1, entry?.note || '').catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
     } else {
       toggleCompletion(h.id, todayKey);
     }
