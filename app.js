@@ -20,6 +20,28 @@ const today = () => new Date(new Date().getFullYear(), new Date().getMonth(), ne
 const fmtDate = d => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'long', year: 'numeric' }).format(d);
 const fmtMonth = d => new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(d);
 const fmtShort = d => new Intl.DateTimeFormat('de-DE', { weekday: 'short' }).format(d).replace('.', '');
+
+const DAILY_QUOTES = [
+  { text: 'Gut getan ist besser als gut gesagt.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1737)' },
+  { text: 'Fleiß ist die Mutter des Glücks.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1736)' },
+  { text: 'Ohne Mühe kein Gewinn.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1745)' },
+  { text: 'Verlorene Zeit findet man nie wieder.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1747)' },
+  { text: 'Schlechte Gewohnheiten zu verhindern ist leichter, als sie abzulegen.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack' },
+  { text: 'Das Große entsteht nicht allein durch einen Impuls, sondern durch eine Folge vieler kleiner Dinge, die zusammenkommen.', author: 'Vincent van Gogh', source: 'Brief an seinen Bruder Theo, 22. Oktober 1882' },
+  { text: 'Eine Reise von tausend Li beginnt unter deinen Füßen.', author: 'Laozi', source: 'Dao De Jing, Kapitel 64' },
+  { text: 'Hör auf, darüber zu reden, wie ein guter Mensch sein sollte. Sei einer.', author: 'Mark Aurel', source: 'Selbstbetrachtungen, 10.16' },
+  { text: 'Nicht die Dinge selbst beunruhigen die Menschen, sondern ihre Urteile über die Dinge.', author: 'Epiktet', source: 'Handbüchlein der Moral, Abschnitt 5' },
+  { text: 'Nimm dir vor, das Richtige zu tun, und führe ohne Zögern aus, was du dir vorgenommen hast.', author: 'Benjamin Franklin', source: 'Autobiografie' }
+];
+function renderDailyQuote() {
+  const now = new Date();
+  const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const quote = DAILY_QUOTES[dayNumber % DAILY_QUOTES.length];
+  $('dailyQuoteText').textContent = '„' + quote.text + '“';
+  $('dailyQuoteAuthor').textContent = quote.author;
+  $('dailyQuoteSource').textContent = quote.source + ' · sinngemäß übersetzt';
+}
+
 const SyncCore = window.HabitFlowSyncCore;
 const AuthCore = window.HabitFlowAuthCore;
 let db, toastTimer, cloud, realtimeChannel, syncTimer, syncInProgress = false, syncRequested = false, supabaseLoadPromise, authBusy = false;
@@ -835,6 +857,7 @@ function bind() {
 }
 async function init() {
   if (!state.selectedDate) state.selectedDate = key(today());
+  renderDailyQuote();
   setTheme(state.theme); bind();
   try {
     if (!('indexedDB' in window)) throw Error('Dieser Browser unterstützt IndexedDB nicht.');
