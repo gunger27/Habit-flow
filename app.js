@@ -444,14 +444,9 @@ function renderStats() {
   const list = $('statsList'); list.innerHTML = '';
   if (!habits.length) { list.innerHTML = '<p class="muted">Noch keine Daten. Füge ein Habit hinzu.</p>'; return; }
   habits.forEach(h => {
-    const r = rate(h), row = document.createElement('button');
-    row.type = 'button'; row.className = 'stats-row stats-row-button';
-    row.setAttribute('aria-label', h.trackingType === 'quantity' ? `Statistik und Mengenverlauf für ${h.name} öffnen` : `Statistik für ${h.name}`);
-    row.innerHTML = `<div class="stats-habit">${escapeHTML(h.name)}<div class="muted small">${h.trackingType === 'quantity' ? 'Mengenverlauf ansehen · ' + escapeHTML(h.unit) : 'Aktuell: ' + currentStreak(h) + ' · Rekord: ' + longestStreak(h)}</div></div><div class="progress-track"><div class="progress-fill" style="width:${r.percent}%"></div></div><div class="stats-number">${r.percent}%</div><div class="stats-number">${r.done}/${r.total}</div>`;
-    row.addEventListener('click', () => {
-      if (h.trackingType === 'quantity') openQuantityChart(h.id);
-      else openQuantityChart(h.id);
-    });
+    const r = rate(h), row = document.createElement('div');
+    row.className = 'stats-row';
+    row.innerHTML = `<div class="stats-habit">${escapeHTML(h.name)}<div class="muted small">${h.trackingType === 'quantity' ? 'Mengenverlauf · ' + escapeHTML(h.unit) : 'Aktuell: ' + currentStreak(h) + ' · Rekord: ' + longestStreak(h)}</div></div><div class="progress-track"><div class="progress-fill" style="width:${r.percent}%"></div></div><div class="stats-number">${r.percent}%</div><div class="stats-number">${r.done}/${r.total}</div>`;
     list.appendChild(row);
   });
 }
