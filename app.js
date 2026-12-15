@@ -235,7 +235,7 @@ function render() {
   const t = today(), plannedList = state.habits.filter(dueToday), done = plannedList.filter(h => completed(h, t)).length;
   $('todayLabel').textContent = new Intl.DateTimeFormat('de-DE', { weekday: 'long' }).format(t).toUpperCase();
   $('todayDate').textContent = fmtDate(t); $('totalHabits').textContent = state.habits.length; $('doneToday').textContent = done;
-  $('plannedToday').textContent = ' / ' + plannedList.length; $('activeStreaks').textContent = state.habits.filter(h => currentStreak(h) > 0).length;
+  $('plannedToday').textContent = ' / ' + plannedList.length; 
   $('todayProgress').textContent = plannedList.length ? (done === plannedList.length ? 'Alles für heute geschafft!' : `${Math.round(done / plannedList.length * 100)} % deiner heutigen Ziele`) : 'Heute steht nichts auf dem Plan.';
   renderHabits(); renderTasks(); if (state.tab === 'calendar') renderCalendar(); if (state.tab === 'stats') renderStats(); renderAuthState();
 }
@@ -462,8 +462,12 @@ function renderDayDetail() {
 }
 function renderStats() {
   const habits = state.habits, all = habits.reduce((a, h) => { const r = rate(h); a.done += r.done; a.total += r.total; return a; }, { done: 0, total: 0 });
-  const pct = all.total ? Math.round(all.done / all.total * 100) : 0, longest = habits.reduce((m, h) => Math.max(m, longestStreak(h)), 0);
-  $('statsOverview').innerHTML = `<div class="stat-tile"><span class="stat-label">Gesamte Erfüllungsquote</span><strong>${pct}%</strong></div><div class="stat-tile"><span class="stat-label">Erledigte Einheiten</span><strong>${all.done}</strong></div><div class="stat-tile"><span class="stat-label">Längste Streak</span><strong>${longest}</strong></div>`;
+  const pct = all.total ? Math.round(all.done / all.total * 100) : 0;
+  const longestHabit = habits.reduce((best, h) => !best || longestStreak(h) > longestStreak(best) ? h : best, null);
+  const longest = longestHabit ? longestStreak(longestHabit) : 0;
+  const longestUnit = longestHabit?.frequencyType === 'weekly_count' ? 'Wochen' : 'Tage';
+  const longestName = longestHabit ? escapeHTML(longestHabit.name) : 'Noch kein Habit';
+  $('statsOverview').innerHTML = `<div class="stat-tile"><span class="stat-label">Gesamte Erfüllungsquote</span><strong>${pct}%</strong></div><div class="stat-tile"><span class="stat-label">Erledigte Einheiten</span><strong>${all.done}</strong></div><div class="stat-tile stat-longest-streak"><span class="stat-label">🔥 Längste Streak</span><strong>${longest} ${longestUnit}</strong><span class="stat-streak-habit">${longestName}</span></div>`;
   const list = $('statsList'); list.innerHTML = '';
   if (!habits.length) { list.innerHTML = '<p class="muted">Noch keine Daten. Füge ein Habit hinzu.</p>'; return; }
   habits.forEach(h => {
