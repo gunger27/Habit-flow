@@ -284,14 +284,9 @@ function renderHabits() {
 
     const kind = h.trackingType === 'quantity' ? 'Menge · ' + h.unit + (h.dailyTarget ? ' · Tagesziel ' + formatQuantity(h.dailyTarget) + ' ' + h.unit : '') : '';
     const weeklyLabel = h.frequencyType === 'weekly_count' ? ' · ' + weekProgressLabel(h) : '';
-    const metricStats = h.trackingType === 'quantity' ? quantityStats(h) : null;
-    const statsLine = h.trackingType === 'quantity'
-      ? 'Erfasst: ' + metricStats.count + ' Tage · Summe ' + formatQuantity(metricStats.sum) + ' ' + h.unit + ' · Ø ' + formatQuantity(metricStats.average) + ' ' + h.unit + ' · Bestwert ' + formatQuantity(metricStats.best) + ' ' + h.unit
-      : (h.frequencyType === 'weekly_count' ? 'Wochenziel erfüllt: ' + rate(h).done + '/' + rate(h).total + ' Wochen' : 'Längste Streak: ' + longestStreak(h) + ' · Erfüllungsquote: ' + rate(h).percent + '%');
-    const chartAction = h.trackingType === 'quantity' ? '<button class="tiny-button" data-chart="' + escapeHTML(h.id) + '">Verlauf</button>' : '';
     const checkButton = '<button type="button" class="habit-check-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-pressed="' + isTodayDone + '" aria-label="' + (isTodayDone ? 'Heutigen Tag als nicht erledigt markieren' : 'Habit für heute abhaken') + '" title="' + (isTodayDone ? 'Für heute erledigt' : 'Für heute abhaken') + '">✓</button>';
 
-    card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-streak-badge" aria-label="Aktuelle Streak: ' + streak + '">' + streak + ' <span>🔥</span></div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + ' · Start ' + fmtDate(parseKey(h.startDate)) + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div>' + checkButton + '</div><div class="habit-divider"></div><div class="habit-grid-scroll" role="img" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-bottom"><span class="habit-meta">' + statsLine + '</span><div class="habit-actions">' + chartAction + '<button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button><button class="tiny-button" data-delete="' + escapeHTML(h.id) + '">Löschen</button></div></div>';
+    card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-streak-badge" aria-label="Aktuelle Streak: ' + streak + '">' + streak + ' <span>🔥</span></div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div>' + checkButton + '</div><div class="habit-divider"></div><div class="habit-grid-scroll" role="img" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-bottom"><span class="habit-meta"></span><div class="habit-actions"><button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button></div></div>';
     list.appendChild(card);
   });
 
@@ -308,7 +303,6 @@ function renderHabits() {
       toggleCompletion(h.id, todayKey);
     }
   }));
-  list.querySelectorAll('[data-chart]').forEach(b => b.addEventListener('click', () => openQuantityChart(b.dataset.chart)));
   list.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openHabit(b.dataset.edit)));
   list.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteHabit(b.dataset.delete)));
 }
@@ -470,6 +464,8 @@ function renderHabitDetail() {
   const quantity=h.trackingType==='quantity', period=Math.max(30,Math.min(365,Number(state.quantityPeriod)||180));
   const end=today(),start=addDays(end,-(period-1));
   $('quantityDialogTitle').textContent=h.name;
+  const habitRate=rate(h);
+  $('habitDetailStats').innerHTML='<div><span>Gestartet am</span><strong>'+fmtDate(parseKey(h.startDate))+'</strong></div><div><span>Längste Streak</span><strong>'+longestStreak(h)+(h.frequencyType==='weekly_count'?' Wochen':' Tage')+'</strong></div><div><span>Erfüllungsquote</span><strong>'+habitRate.percent+'% ('+habitRate.done+'/'+habitRate.total+')</strong></div>';
   $('quantityPeriodLabel').textContent=quantity?'Zeitraum: '+period+' Tage · '+h.unit+'. Mit dem Regler lässt sich der Zeitraum verändern.':'Vergangene geplante Tage der letzten '+period+' Tage. Klicke einen Tag an, um ihn abzuhaken oder rückgängig zu machen.';
   $('quantityPeriods').hidden=!quantity; $('quantitySummary').hidden=!quantity; $('quantityChart').hidden=!quantity;
   if(quantity){$('quantityPeriodRange').value=String(period);$('quantityPeriodValue').textContent=period+' Tage';}
@@ -511,7 +507,7 @@ function setFrequencyFields() {
 }
 function openHabit(id = null, forcedType = null) {
   const h = id ? state.records.find(item => item.id === id) : null;
-  $('habitForm').reset(); $('habitId').value = h ? h.id : '';
+  $('habitForm').reset(); $('editDeleteRow').hidden = !h || h.recordType === 'task'; $('habitId').value = h ? h.id : '';
   $('entryType').value = forcedType || h?.recordType || 'habit';
   $('entryType').disabled = Boolean(h);
   $('habitName').value = h ? h.name : '';
@@ -567,8 +563,12 @@ async function saveHabit(e) {
   await persistHabit(habit); $('habitDialog').close(); toast(existing ? 'Habit aktualisiert' : 'Habit erstellt');
 }
 async function deleteHabit(id) {
-  const h = state.records.find(x => x.id === id); if (!h || !confirm(`„${h.name}“ und alle zugehörigen Einträge wirklich löschen?`)) return;
-  const now = new Date().toISOString(); await persistHabit({ ...h, updatedAt: now, deletedAt: now }); toast(h.recordType === 'task' ? 'Aufgabe gelöscht' : 'Habit gelöscht');
+  const h = state.records.find(x => x.id === id);
+  if (!h || !window.confirm('Möchtest du „' + h.name + '“ wirklich löschen? Alle zugehörigen Einträge gehen dabei verloren.')) return;
+  const now = new Date().toISOString();
+  await persistHabit({ ...h, updatedAt: now, deletedAt: now });
+  $('habitDialog').close();
+  toast(h.recordType === 'task' ? 'Aufgabe gelöscht' : 'Habit gelöscht');
 }
 function exportBackup() {
   const backupHabits = state.records.filter(h => !h.deletedAt).map(({ localOwner, deletedAt, clientSchema, ...h }) => h);
@@ -753,7 +753,8 @@ async function initCloud() {
 function bind() {
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
   $('addHabitButton').addEventListener('click', () => openHabit()); $('emptyAddButton').addEventListener('click', () => openHabit()); $('addTaskButton').addEventListener('click', () => openHabit(null, 'task')); $('emptyTaskButton').addEventListener('click', () => openHabit(null, 'task'));
-  $('habitForm').addEventListener('submit', saveHabit); $('themeToggle').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
+  $('habitForm').addEventListener('submit', saveHabit);
+  $('deleteHabitButton').addEventListener('click', () => { const id=$('habitId').value; if(id) deleteHabit(id).catch(()=>toast('Habit konnte nicht gelöscht werden.')); }); $('themeToggle').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
   $('entryType').addEventListener('change', setEntryType); $('habitFrequency').addEventListener('change', setFrequencyFields);
   $('habitTrackingType').addEventListener('change', () => { $('quantityHabitFields').hidden = $('habitTrackingType').value !== 'quantity'; });
   $('settingsButton').addEventListener('click', () => $('settingsDialog').showModal());
