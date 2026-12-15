@@ -380,7 +380,28 @@ function dayTotals(date) {
   const done = plannedHabits.filter(h => completed(h, date)).length;
   return { planned: plannedHabits.length, done, open: plannedHabits.length - done };
 }
+function allHabitsDoneOn(date) {
+  const due = state.habits.filter(h => planned(h, date));
+  return due.length > 0 && due.every(h => completed(h, date));
+}
+function calendarStreak() {
+  if (!state.habits.length) return 0;
+  let date = today(), count = 0;
+  // Today is still in progress: keep yesterday's streak until today's habits are all done.
+  if (state.habits.some(h => planned(h, date)) && !allHabitsDoneOn(date)) date = addDays(date, -1);
+  const earliest = state.habits.reduce((min, h) => h.startDate < min ? h.startDate : min, key(today()));
+  for (; key(date) >= earliest; date = addDays(date, -1)) {
+    const due = state.habits.some(h => planned(h, date));
+    if (!due) continue;
+    if (!allHabitsDoneOn(date)) break;
+    count++;
+  }
+  return count;
+}
 function renderCalendar() {
+  const streak = calendarStreak();
+  $('calendarStreakValue').textContent = streak + (streak === 1 ? ' Tag' : ' Tage');
+  $('calendarStreak').classList.toggle('is-active', streak > 0);
   $('calendarMonth').textContent = fmtMonth(state.month);
   const grid = $('calendarGrid'); grid.innerHTML = '';
   ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach(w => { const el = document.createElement('div'); el.className = 'calendar-weekday'; el.textContent = w; grid.appendChild(el); });
