@@ -271,7 +271,7 @@ function renderHabits() {
         const d = week[row], dateKey = key(d);
         const isPlan = planned(h, d), isFuture = d > today(), isDone = completed(h, d);
         const entry = h.completions[dateKey];
-        const hasValue = typeof entry?.value === 'number' && !entry.deleted;
+        const hasValue = h.trackingType === 'quantity' && typeof entry?.value === 'number' && entry.value > 0 && !entry.deleted;
         let cls = 'habit-grid-day';
         if (!isPlan) cls += ' rest';
         else if (isFuture) cls += ' future';
@@ -491,7 +491,7 @@ function renderHabitDetail() {
   $('quantityPeriods').hidden=!quantity; $('quantitySummary').hidden=!quantity; $('quantityChart').hidden=!quantity;
   if(quantity){$('quantityPeriodRange').value=String(period);$('quantityPeriodValue').textContent=period+' Tage';}
   const dates=[]; for(let d=start;d<=end;d=addDays(d,1))if(planned(h,d))dates.push(d);
-  $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,v=formatQuantity(raw);return '<button type="button" class="history-day '+(done?'done':'')+(quantity?' quantity-history-day':'')+'" data-history-date="'+k+'" title="'+fmtDate(d)+(quantity?': '+v+' '+escapeHTML(h.unit):'')+'" aria-label="'+fmtDate(d)+(quantity?': '+v+' '+escapeHTML(h.unit):': '+(done?'erledigt':'offen'))+'">'+d.getDate()+'<small>'+new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)+'</small>'+(quantity?'<strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+escapeHTML(h.unit)+'</small>':'')+'</button>';}).join('')+'</div>';
+  $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=/wiederhol/i.test(h.unit)?'×':escapeHTML(h.unit);return '<button type="button" class="history-day '+(done?'done':'')+(quantity?' quantity-history-day':'')+(quantity&&hasValue&&!done?' quantity-history-partial':'')+'" data-history-date="'+k+'" title="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):'')+'" aria-label="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):quantity?'':': '+(done?'erledigt':'offen'))+'"><span class="history-date">'+d.getDate()+'. '+new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)+'</span>'+(quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'')+'</button>';}).join('')+'</div>';
   $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){const e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?String(e.value):'',next=window.prompt('Wert für '+fmtDate(parseKey(k))+' ('+h.unit+'):',v);if(next!==null)await saveQuantity(h.id,k,next,e?.note||'').catch(()=>toast('Wert konnte nicht gespeichert werden.'));}else await toggleCompletion(h.id,k);}));
   if(quantity)renderQuantityChart();
 }
