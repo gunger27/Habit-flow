@@ -227,3 +227,18 @@ textarea.text-input{resize:vertical;min-height:88px}
 @keyframes rainbow-shift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 @media(max-width:520px){.calendar-streak{gap:12px;padding:14px}.calendar-streak-icon{flex-basis:46px;width:46px;height:46px}.calendar-streak-icon svg{width:38px;height:38px}.calendar-streak-copy{grid-template-columns:1fr;gap:2px}.calendar-streak-copy>span{font-size:11px}.calendar-streak-copy p{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.calendar-streak-icon{animation:none}}
+
+
+/* Quantity habit progress control */
+.quantity-card-control{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto;min-width:58px}
+.quantity-progress-button{--progress:0%;position:relative;width:48px;height:48px;padding:4px;border:0;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--orange) var(--progress),var(--line) 0);cursor:pointer;transition:background .18s ease,transform .12s ease}
+.quantity-progress-button:before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--surface2)}
+.quantity-progress-button span{position:relative;z-index:1;font-size:25px;line-height:1;font-weight:800;color:var(--orange)}
+.quantity-progress-button.done{background:var(--orange)}
+.quantity-progress-button.done:before{background:var(--orange)}
+.quantity-progress-button.done span{color:#24180b}
+.quantity-progress-button:disabled{cursor:default}
+.quantity-progress-button:not(:disabled):hover{transform:scale(1.06)}
+.quantity-progress-button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.quantity-card-count{max-width:90px;color:var(--muted);font-size:10px;font-weight:700;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+@media(max-width:650px){.quantity-progress-button{width:44px;height:44px}.quantity-card-control{min-width:52px}.quantity-card-count{font-size:9px}}
