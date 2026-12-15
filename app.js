@@ -250,10 +250,14 @@ function renderHabits() {
   for (let week = rangeStart; week <= lastDay; week = addDays(week, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => addDays(week, i)));
   const weekdayNames = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  const todayKey = key(today());
+
   state.habits.forEach(h => {
     const card = document.createElement('article');
     card.className = 'habit-card';
     const streak = currentStreak(h);
+    const isTodayPlanned = planned(h, today());
+    const isTodayDone = completed(h, today());
     let previousMonth = -1;
     const monthCells = weeks.map(week => {
       const month = week[3].getMonth();
@@ -261,23 +265,23 @@ function renderHabits() {
       previousMonth = month;
       return '<span class="habit-grid-month">' + label + '</span>';
     }).join('');
+
     const dayRows = weekdayNames.map((weekday, row) => {
       const cells = weeks.map(week => {
         const d = week[row], dateKey = key(d);
         const isPlan = planned(h, d), isFuture = d > today(), isDone = completed(h, d);
         const entry = h.completions[dateKey];
         const hasValue = typeof entry?.value === 'number' && !entry.deleted;
-        let cls = 'habit-grid-day', mark = '';
+        let cls = 'habit-grid-day';
         if (!isPlan) cls += ' rest';
         else if (isFuture) cls += ' future';
-        else if (isDone) { cls += ' done'; mark = '✓'; }
-        else if (hasValue) { cls += ' partial'; mark = '·'; }
-        const status = !isPlan ? 'Nicht geplant' : isFuture ? 'Zukünftig' : isDone ? 'Erledigt' : hasValue ? 'Wert erfasst, Ziel offen' : 'Offen';
-        const disabled = !isPlan || isFuture ? 'disabled' : '';
-        return '<button type="button" class="' + cls + '" data-grid-habit="' + escapeHTML(h.id) + '" data-date="' + dateKey + '" ' + disabled + ' aria-pressed="' + isDone + '" aria-label="' + fmtDate(d) + ': ' + status + '" title="' + fmtDate(d) + ' · ' + status + '">' + mark + '</button>';
+        else if (isDone) cls += ' done';
+        else if (hasValue) cls += ' partial';
+        return '<span class="' + cls + '" aria-hidden="true">' + (isDone ? '✓' : '') + '</span>';
       }).join('');
       return '<span class="habit-grid-weekday">' + weekday + '</span>' + cells;
     }).join('');
+
     const kind = h.trackingType === 'quantity' ? 'Menge · ' + h.unit + (h.dailyTarget ? ' · Tagesziel ' + formatQuantity(h.dailyTarget) + ' ' + h.unit : '') : '';
     const weeklyLabel = h.frequencyType === 'weekly_count' ? ' · ' + weekProgressLabel(h) : '';
     const metricStats = h.trackingType === 'quantity' ? quantityStats(h) : null;
@@ -285,18 +289,23 @@ function renderHabits() {
       ? 'Erfasst: ' + metricStats.count + ' Tage · Summe ' + formatQuantity(metricStats.sum) + ' ' + h.unit + ' · Ø ' + formatQuantity(metricStats.average) + ' ' + h.unit + ' · Bestwert ' + formatQuantity(metricStats.best) + ' ' + h.unit
       : (h.frequencyType === 'weekly_count' ? 'Wochenziel erfüllt: ' + rate(h).done + '/' + rate(h).total + ' Wochen' : 'Längste Streak: ' + longestStreak(h) + ' · Erfüllungsquote: ' + rate(h).percent + '%');
     const chartAction = h.trackingType === 'quantity' ? '<button class="tiny-button" data-chart="' + escapeHTML(h.id) + '">Verlauf</button>' : '';
-    card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-symbol" aria-hidden="true">✳</div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + ' · Start ' + fmtDate(parseKey(h.startDate)) + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div><div class="streak"><strong>' + streak + '</strong><span><b class="fire">♨</b> ' + (h.frequencyType === 'weekly_count' ? 'Wochenstreak' : 'aktuelle Streak') + '</span></div></div><div class="habit-divider"></div><div class="habit-grid-scroll" role="group" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-grid-legend"><span><i class="legend-square done"></i> Erledigt</span><span><i class="legend-square open"></i> Offen</span><span><i class="legend-square rest"></i> Nicht geplant</span></div><div class="habit-bottom"><span class="habit-meta">' + statsLine + '</span><div class="habit-actions">' + chartAction + '<button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button><button class="tiny-button" data-delete="' + escapeHTML(h.id) + '">Löschen</button></div></div>';
+    const checkButton = '<button type="button" class="habit-check-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-pressed="' + isTodayDone + '" aria-label="' + (isTodayDone ? 'Heutigen Tag als nicht erledigt markieren' : 'Habit für heute abhaken') + '" title="' + (isTodayDone ? 'Für heute erledigt' : 'Für heute abhaken') + '">✓</button>';
+
+    card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-streak-badge" aria-label="Aktuelle Streak: ' + streak + '">' + streak + ' <span>🔥</span></div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + ' · Start ' + fmtDate(parseKey(h.startDate)) + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div>' + checkButton + '</div><div class="habit-divider"></div><div class="habit-grid-scroll" role="img" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-bottom"><span class="habit-meta">' + statsLine + '</span><div class="habit-actions">' + chartAction + '<button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button><button class="tiny-button" data-delete="' + escapeHTML(h.id) + '">Löschen</button></div></div>';
     list.appendChild(card);
   });
-  list.querySelectorAll('[data-grid-habit]').forEach(button => button.addEventListener('click', () => {
-    const h = state.habits.find(item => item.id === button.dataset.gridHabit);
-    if (!h) return;
+
+  list.querySelectorAll('[data-today-check]').forEach(button => button.addEventListener('click', () => {
+    const h = state.habits.find(item => item.id === button.dataset.todayCheck);
+    if (!h || !planned(h, today())) return;
     if (h.trackingType === 'quantity') {
-      const entry = h.completions[button.dataset.date];
+      const entry = h.completions[todayKey];
       const current = typeof entry?.value === 'number' && !entry.deleted ? String(entry.value) : '';
-      const value = window.prompt('Menge für ' + h.name + ' am ' + fmtDate(parseKey(button.dataset.date)) + ' (' + h.unit + '):', current);
-      if (value !== null) saveQuantity(h.id, button.dataset.date, value, entry?.note || '').catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
-    } else toggleCompletion(h.id, button.dataset.date);
+      const value = window.prompt('Menge für ' + h.name + ' heute (' + h.unit + '):', current);
+      if (value !== null) saveQuantity(h.id, todayKey, value, entry?.note || '').catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
+    } else {
+      toggleCompletion(h.id, todayKey);
+    }
   }));
   list.querySelectorAll('[data-chart]').forEach(b => b.addEventListener('click', () => openQuantityChart(b.dataset.chart)));
   list.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openHabit(b.dataset.edit)));
