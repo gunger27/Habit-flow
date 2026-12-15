@@ -467,28 +467,32 @@ function openQuantityChart(id) {
 }
 function renderHabitDetail() {
   const h=state.habits.find(item=>item.id===state.quantityHabitId); if(!h)return;
-  const quantity=h.trackingType==='quantity', period=[90,180,365].includes(state.quantityPeriod)?state.quantityPeriod:180;
+  const quantity=h.trackingType==='quantity', period=Math.max(30,Math.min(365,Number(state.quantityPeriod)||180));
   const end=today(),start=addDays(end,-(period-1));
   $('quantityDialogTitle').textContent=h.name;
-  $('quantityPeriodLabel').textContent=quantity?`Tägliche Werte der letzten ${period} Tage · ${h.unit}. Tage ohne Eintrag werden nicht als 0 gewertet.`:`Vergangene geplante Tage der letzten ${period} Tage. Klicke einen Tag an, um ihn abzuhaken oder rückgängig zu machen.`;
-  $('quantityPeriods').hidden=!quantity; $('quantitySummary').hidden=!quantity; $('quantityChart').hidden=!quantity; $('quantityDataTable').hidden=!quantity;
+  $('quantityPeriodLabel').textContent=quantity?'Zeitraum: '+period+' Tage · '+h.unit+'. Mit dem Regler lässt sich der Zeitraum verändern.':'Vergangene geplante Tage der letzten '+period+' Tage. Klicke einen Tag an, um ihn abzuhaken oder rückgängig zu machen.';
+  $('quantityPeriods').hidden=!quantity; $('quantitySummary').hidden=!quantity; $('quantityChart').hidden=!quantity;
+  if(quantity){$('quantityPeriodRange').value=String(period);$('quantityPeriodValue').textContent=period+' Tage';}
   const dates=[]; for(let d=start;d<=end;d=addDays(d,1))if(planned(h,d))dates.push(d);
-  $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?formatQuantity(e.value):'';return `<button type="button" class="history-day ${done?'done':''}" data-history-date="${k}" title="${fmtDate(d)}${quantity&&v?': '+v+' '+escapeHTML(h.unit):''}" aria-label="${fmtDate(d)}: ${done?'erledigt':'offen'}">${d.getDate()}<small>${new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)}</small></button>`;}).join('')+'</div>';
-  $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){const e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?String(e.value):'',next=window.prompt(`Wert für ${fmtDate(parseKey(k))} (${h.unit}):`,v);if(next!==null)await saveQuantity(h.id,k,next,e?.note||'').catch(()=>toast('Wert konnte nicht gespeichert werden.'));}else await toggleCompletion(h.id,k);}));
+  $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?formatQuantity(e.value):'';return '<button type="button" class="history-day '+(done?'done':'')+'" data-history-date="'+k+'" title="'+fmtDate(d)+(quantity&&v?': '+v+' '+escapeHTML(h.unit):'')+'" aria-label="'+fmtDate(d)+': '+(done?'erledigt':'offen')+'">'+d.getDate()+'<small>'+new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)+'</small></button>';}).join('')+'</div>';
+  $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){const e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?String(e.value):'',next=window.prompt('Wert für '+fmtDate(parseKey(k))+' ('+h.unit+'):',v);if(next!==null)await saveQuantity(h.id,k,next,e?.note||'').catch(()=>toast('Wert konnte nicht gespeichert werden.'));}else await toggleCompletion(h.id,k);}));
   if(quantity)renderQuantityChart();
 }
-function renderQuantityChart() {
+function renderQuantityChart(selectedIndex=null) {
   const h=state.habits.find(item=>item.id===state.quantityHabitId);if(!h)return;
-  const period=[90,180,365].includes(state.quantityPeriod)?state.quantityPeriod:180,end=today(),start=addDays(end,-(period-1)),entries=measurementEntries(h,start,end),values=entries.map(e=>e.value);
-  const first=entries[0],last=entries[entries.length-1],change=first&&last?last.value-first.value:0;
-  $('quantitySummary').innerHTML=`<div><span>Einträge</span><strong>${entries.length} Tage</strong></div><div><span>Durchschnitt</span><strong>${formatQuantity(values.length?values.reduce((a,b)=>a+b,0)/values.length:0)} ${escapeHTML(h.unit)}</strong></div><div><span>Bestwert</span><strong>${formatQuantity(Math.max(0,...values))} ${escapeHTML(h.unit)}</strong></div><div><span>Entwicklung</span><strong>${entries.length>1?(change>0?'+':'')+formatQuantity(change)+' '+escapeHTML(h.unit):'Noch zu wenig Daten'}</strong></div>`;
-  const W=640,H=250,L=58,R=616,T=22,B=208,pw=R-L,ph=B-T,max=Math.max(1,...values)*1.12,x=date=>L+dayDiff(parseKey(date),start)/(period-1)*pw,y=value=>B-value/max*ph;
-  const grid=[0,max/2,max].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${R}" y2="${y(v)}" class="chart-gridline"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" class="chart-label">${formatQuantity(v)}</text>`).join('');
-  const pts=entries.map(e=>`${x(e.date)},${y(e.value)}`).join(' '),line=entries.length>1?`<polyline points="${pts}" class="chart-line"/>`:'';
-  const dots=entries.map(e=>`<circle cx="${x(e.date)}" cy="${y(e.value)}" r="4" class="chart-point"><title>${fmtDate(parseKey(e.date))}: ${formatQuantity(e.value)} ${escapeHTML(h.unit)}</title></circle>`).join('');
-  const ticks=[start,addDays(start,Math.floor((period-1)/2)),end].map(d=>`<text x="${x(key(d))}" y="${B+23}" text-anchor="middle" class="chart-label">${new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'}).format(d)}</text>`).join('');
-  $('quantityChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Täglicher Verlauf von ${escapeHTML(h.name)}"><text x="12" y="16" class="chart-label">${escapeHTML(h.unit)} pro Tag</text>${grid}<line x1="${L}" y1="${T}" x2="${L}" y2="${B}" class="chart-axis"/><line x1="${L}" y1="${B}" x2="${R}" y2="${B}" class="chart-axis"/>${line}${dots}${ticks}</svg>${entries.length?'':'<p class="muted">Noch keine Mengenwerte eingetragen.</p>'}`;
-  $('quantityDataTable').innerHTML=entries.length?`<div class="quantity-data-table"><table><caption>Tägliche Messwerte</caption><thead><tr><th>Datum</th><th>Wert</th></tr></thead><tbody>${entries.slice().reverse().map(e=>`<tr><td>${fmtDate(parseKey(e.date))}</td><td>${formatQuantity(e.value)} ${escapeHTML(h.unit)}</td></tr>`).join('')}</tbody></table></div>`:'';
+  const period=Math.max(30,Math.min(365,Number(state.quantityPeriod)||180)),end=today(),start=addDays(end,-(period-1)),entries=measurementEntries(h,start,end),values=entries.map(e=>e.value);
+  const average=values.length?values.reduce((a,b)=>a+b,0)/values.length:0;
+  $('quantitySummary').innerHTML='<div><span>Einträge</span><strong>'+entries.length+' Tage</strong></div><div><span>Durchschnitt</span><strong>'+formatQuantity(average)+' '+escapeHTML(h.unit)+'</strong></div><div><span>Bestwert</span><strong>'+formatQuantity(Math.max(0,...values))+' '+escapeHTML(h.unit)+'</strong></div>';
+  const W=640,H=250,L=58,R=616,T=28,B=208,pw=R-L,ph=B-T,max=Math.max(1,...values)*1.12,x=date=>L+dayDiff(parseKey(date),start)/(period-1)*pw,y=value=>B-value/max*ph;
+  const grid=[0,max/2,max].map(v=>'<line x1="'+L+'" y1="'+y(v)+'" x2="'+R+'" y2="'+y(v)+'" class="chart-gridline"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end" class="chart-label">'+formatQuantity(v)+'</text>').join('');
+  const pts=entries.map(e=>x(e.date)+','+y(e.value)).join(' '),line=entries.length>1?'<polyline points="'+pts+'" class="chart-line"/>':'';
+  const dots=entries.map((e,i)=>'<circle cx="'+x(e.date)+'" cy="'+y(e.value)+'" r="4" class="chart-point" data-chart-point="'+i+'"/>').join('');
+  const active=selectedIndex===null?entries.length-1:selectedIndex,e=entries[active];
+  const selected=e?'<g class="chart-value-label"><line x1="'+x(e.date)+'" y1="'+T+'" x2="'+x(e.date)+'" y2="'+(y(e.value)-10)+'" class="chart-guide"/><rect x="'+Math.max(L,Math.min(R-66,x(e.date)-33))+'" y="'+Math.max(3,y(e.value)-31)+'" width="66" height="23" rx="6" class="chart-value-bg"/><text x="'+(Math.max(L,Math.min(R-66,x(e.date)-33))+33)+'" y="'+(Math.max(3,y(e.value)-31)+16)+'" text-anchor="middle" class="chart-value-text">'+formatQuantity(e.value)+'</text></g>':'';
+  const ticks=[start,addDays(start,Math.floor((period-1)/2)),end].map(d=>'<text x="'+x(key(d))+'" y="'+(B+23)+'" text-anchor="middle" class="chart-label">'+new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'}).format(d)+'</text>').join('');
+  $('quantityChart').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Interaktiver täglicher Verlauf von '+escapeHTML(h.name)+'"><text x="12" y="16" class="chart-label">'+escapeHTML(h.unit)+' pro Tag</text>'+grid+'<line x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+B+'" class="chart-axis"/><line x1="'+L+'" y1="'+B+'" x2="'+R+'" y2="'+B+'" class="chart-axis"/>'+line+dots+selected+ticks+'</svg>'+(entries.length?'':'<p class="muted">Noch keine Mengenwerte eingetragen.</p>');
+  const svg=$('quantityChart').querySelector('svg');
+  if(svg&&entries.length)svg.addEventListener('click',event=>{const rect=svg.getBoundingClientRect(),viewX=(event.clientX-rect.left)/rect.width*W;let nearest=0,distance=Infinity;entries.forEach((entry,i)=>{const d=Math.abs(x(entry.date)-viewX);if(d<distance){distance=d;nearest=i;}});renderQuantityChart(nearest);});
 }
 function setEntryType() {
   const isTask = $('entryType').value === 'task';
@@ -760,7 +764,7 @@ function bind() {
   $('signInButton').addEventListener('click', () => signIn().catch(() => setAuthMessage('Anmeldung nicht möglich. Prüfe deine Verbindung und versuche es erneut.', 'error')));
   $('signUpButton').addEventListener('click', () => signUp().catch(() => setAuthMessage('Konto konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es erneut.', 'error')));
   $('signOutButton').addEventListener('click', () => signOut().catch(() => setAuthMessage('Abmelden nicht möglich. Bitte versuche es erneut.', 'error')));
-  document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => { state.quantityPeriod=Number(button.dataset.period); document.querySelectorAll('[data-period]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active));});renderHabitDetail();}));
+  $('quantityPeriodRange').addEventListener('input', () => { state.quantityPeriod=Number($('quantityPeriodRange').value); $('quantityPeriodValue').textContent=state.quantityPeriod+' Tage'; renderHabitDetail(); });
   $('authForm').addEventListener('submit', e => { e.preventDefault(); signIn().catch(() => setAuthMessage('Anmeldung nicht möglich. Prüfe deine Verbindung und versuche es erneut.', 'error')); });
   window.addEventListener('online', () => { if (!cloud) initCloud(); else scheduleSync(200); }); window.addEventListener('offline', () => { if (state.user) setSyncStatus('offline'); });
   window.addEventListener('focus', () => scheduleSync(200)); document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(200); });
