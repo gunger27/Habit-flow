@@ -249,3 +249,14 @@ textarea.text-input{resize:vertical;min-height:88px}
 .history-quantity-value{font-size:13px;line-height:1.2;font-weight:800}
 .history-day .history-quantity-unit{font-size:8px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .history-day.done .history-quantity-unit{color:#10241c}
+
+
+/* Quantity progress: positive partial days use the calendar's light yellow */
+.habit-grid-day.partial{background:color-mix(in srgb,#ffe66d 28%,var(--surface2));border-color:color-mix(in srgb,#ffdf4d 82%,var(--line));color:#e6c52e}
+.history-day.quantity-history-day{gap:4px;padding:7px 3px}
+.history-date{font-size:11px;line-height:1.2;font-weight:650}
+.history-quantity-separator{display:block;width:70%;border-top:1px solid currentColor;opacity:.3;margin:1px 0}
+.history-day.quantity-history-day .history-quantity-value{font-size:14px}
+.history-day.quantity-history-day .history-quantity-unit{font-size:9px}
+.history-day.quantity-history-partial{background:color-mix(in srgb,#ffe66d 28%,var(--surface2));border-color:color-mix(in srgb,#ffdf4d 82%,var(--line));color:#b99a20}
+.history-day.quantity-history-partial .history-quantity-unit{color:inherit}
