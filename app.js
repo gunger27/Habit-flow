@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const state = {
   records: [], habits: [], tasks: [], user: null, tab: 'habits',
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 180
+  selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 180, quantityEditDate: null, quantityEditId: null, quantityEditOrigin: null
 };
 const pad = n => String(n).padStart(2, '0');
 const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -288,7 +288,7 @@ function renderHabits() {
     const todayValue = typeof todayEntry?.value === 'number' && !todayEntry.deleted ? todayEntry.value : 0;
     const quantityTarget = h.dailyTarget || 1;
     const quantityProgress = Math.min(100, Math.max(0, todayValue / quantityTarget * 100));
-    const quantityControl = '<div class="quantity-card-control"><button type="button" class="quantity-progress-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" style="--progress:' + quantityProgress + '%" ' + (!isTodayPlanned || isTodayDone ? 'disabled' : '') + ' aria-label="' + (isTodayDone ? 'Tagesziel erreicht' : 'Eine ' + escapeHTML(h.unit || 'Einheit') + ' hinzufügen') + '" title="' + (isTodayDone ? 'Tagesziel erreicht' : 'Fortschritt erhöhen') + '"><span>' + (isTodayDone ? '✓' : '+') + '</span></button><span class="quantity-card-count">' + formatQuantity(todayValue) + (h.dailyTarget ? ' / ' + formatQuantity(h.dailyTarget) : '') + ' ' + escapeHTML(h.unit) + '</span></div>';
+    const quantityControl = '<div class="quantity-card-control"><button type="button" class="quantity-progress-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" style="--progress:' + quantityProgress + '%" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-label="' + (isTodayDone ? 'Tagesziel erreicht' : 'Eine ' + escapeHTML(h.unit || 'Einheit') + ' hinzufügen') + '" title="' + (isTodayDone ? 'Tagesziel erreicht' : 'Fortschritt erhöhen') + '"><span>' + (isTodayDone ? '✓' : '+') + '</span></button><span class="quantity-card-count">' + formatQuantity(todayValue) + (h.dailyTarget ? ' / ' + formatQuantity(h.dailyTarget) : '') + ' ' + escapeHTML(h.unit) + '</span></div>';
     const checkButton = h.trackingType === 'quantity' ? quantityControl : '<button type="button" class="habit-check-button' + (isTodayDone ? ' done' : '') + '" data-today-check="' + escapeHTML(h.id) + '" ' + (!isTodayPlanned ? 'disabled' : '') + ' aria-pressed="' + isTodayDone + '" aria-label="' + (isTodayDone ? 'Heutigen Tag als nicht erledigt markieren' : 'Habit für heute abhaken') + '" title="' + (isTodayDone ? 'Für heute erledigt' : 'Für heute abhaken') + '">✓</button>';
 
     card.innerHTML = '<div class="habit-top"><div class="habit-name-wrap"><div class="habit-streak-badge" aria-label="Aktuelle Streak: ' + streak + '">' + streak + ' <span>🔥</span></div><div><div class="habit-name">' + escapeHTML(h.name) + '</div><div class="habit-frequency">' + frequencyLabel(h) + weeklyLabel + (kind ? ' · ' + escapeHTML(kind) : '') + '</div></div></div>' + checkButton + '</div><div class="habit-divider"></div><div class="habit-grid-scroll" role="img" aria-label="Sechsmonatige Übersicht für ' + escapeHTML(h.name) + '"><div class="habit-grid" style="--habit-weeks:' + weeks.length + '"><span class="habit-grid-corner"></span>' + monthCells + dayRows + '</div></div><div class="habit-bottom"><span class="habit-meta"></span><div class="habit-actions"><button class="tiny-button" data-edit="' + escapeHTML(h.id) + '">Bearbeiten</button></div></div>';
@@ -302,7 +302,7 @@ function renderHabits() {
     if (h.trackingType === 'quantity') {
       const entry = h.completions[todayKey];
       const current = typeof entry?.value === 'number' && !entry.deleted ? entry.value : 0;
-      if (completed(h, today())) return;
+      if (completed(h, today())) { openQuantityEditor(h.id, todayKey, 'home'); return; }
       saveQuantity(h.id, todayKey, current + 1, entry?.note || '').catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
     } else {
       toggleCompletion(h.id, todayKey);
@@ -428,7 +428,7 @@ function renderCalendar() {
     if (key(d) === state.selectedDate) e.classList.add('selected');
     e.dataset.day = key(d); e.setAttribute('aria-pressed', String(key(d) === state.selectedDate));
     e.setAttribute('aria-label', `${fmtDate(d)}: ${totals.done} erledigt, ${totals.open} offen, ${totals.planned} geplant`);
-    e.innerHTML = `<span class="calendar-number">${n}</span><span class="calendar-count">${totals.planned ? `✓${totals.done} · ○${totals.open}` : '–'}</span><span class="calendar-planned">${totals.planned ? `${totals.planned} geplant` : 'frei'}</span>`;
+    e.innerHTML = `<span class="calendar-number">${n}</span><span class="calendar-count">${totals.planned ? `${totals.done}/${totals.planned} erledigt` : '–'}</span><span class="calendar-planned">${totals.planned ? 'Habits' : 'frei'}</span>`;
     e.title = `${fmtDate(d)} · ${totals.done} erledigt · ${totals.open} offen · ${totals.planned} geplant`;
     grid.appendChild(e);
   }
@@ -449,7 +449,7 @@ function renderDayDetail() {
     if (h.trackingType === 'quantity') {
       const entry = h.completions[key(date)], value = typeof entry?.value === 'number' && !entry.deleted ? String(entry.value) : '';
       const goalText = h.dailyTarget ? `${value ? formatQuantity(Number(value)) : '0'} / ${formatQuantity(h.dailyTarget)} ${h.unit}${done ? ' · Ziel erreicht' : ' · Ziel offen'}` : (entry?.done && value === '' ? 'Früher als Checkbox abgehakt; kein Mengenwert vorhanden.' : (value !== '' ? `${formatQuantity(Number(value))} ${h.unit}${done ? ' · erledigt' : ' · Teilwert'}` : 'Noch kein Wert eingetragen.'));
-      row.innerHTML = `<span class="day-habit-status" aria-hidden="true">${done ? '✓' : (value !== '' ? '·' : '○')}</span><div class="day-habit-content"><div class="day-habit-name">${escapeHTML(h.name)} <span class="quantity-unit">(${escapeHTML(h.unit)})</span></div><label class="quantity-detail-label">Menge<input class="text-input" type="number" min="0" step="any" inputmode="decimal" data-detail-value="${escapeHTML(h.id)}" value="${value}" ${isFuture ? 'disabled' : ''} aria-label="Menge für ${escapeHTML(h.name)} am ${fmtDate(date)} in ${escapeHTML(h.unit)}"></label><label class="quantity-detail-label">Notiz (optional)<input class="text-input" type="text" maxlength="240" data-detail-note="${escapeHTML(h.id)}" value="${escapeHTML(entry?.note || '')}" ${isFuture ? 'disabled' : ''} aria-label="Optionale Notiz zu ${escapeHTML(h.name)} am ${fmtDate(date)}"></label><small class="quantity-progress">${escapeHTML(goalText)}</small><button class="day-toggle quantity-save" type="button" data-save-quantity="${escapeHTML(h.id)}" ${isFuture ? 'disabled' : ''}>Wert speichern</button></div>`;
+      row.innerHTML = `<span class="day-habit-status" aria-hidden="true">${done ? '✓' : (value !== '' ? '·' : '○')}</span><div class="day-habit-content"><div class="day-habit-name">${escapeHTML(h.name)} <span class="quantity-unit">(${escapeHTML(h.unit)})</span></div><small class="quantity-progress">${escapeHTML(goalText)}</small><button class="day-toggle quantity-save" type="button" data-edit-quantity="${escapeHTML(h.id)}" ${isFuture ? 'disabled' : ''}>Menge ändern</button></div>`;
     } else {
       row.innerHTML = `<span class="day-habit-status" aria-hidden="true">${done ? '✓' : '○'}</span><span class="day-habit-name">${escapeHTML(h.name)}</span><button class="day-toggle ${done ? 'done' : ''}" type="button" data-detail-habit="${escapeHTML(h.id)}" ${isFuture ? 'disabled' : ''} aria-pressed="${done}" aria-label="${done ? 'Erledigt markieren als offen' : 'Habit als erledigt markieren'}: ${escapeHTML(h.name)}">${done ? 'Erledigt' : 'Abhaken'}</button>`;
     }
@@ -457,11 +457,7 @@ function renderDayDetail() {
   }
   detail.appendChild(list);
   list.querySelectorAll('[data-detail-habit]').forEach(b => b.addEventListener('click', () => toggleCompletion(b.dataset.detailHabit, state.selectedDate)));
-  list.querySelectorAll('[data-save-quantity]').forEach(b => b.addEventListener('click', () => {
-    const id = b.dataset.saveQuantity;
-    const value = list.querySelector(`[data-detail-value="${CSS.escape(id)}"]`), note = list.querySelector(`[data-detail-note="${CSS.escape(id)}"]`);
-    saveQuantity(id, state.selectedDate, value.value, note.value).catch(() => toast('Der Wert konnte nicht gespeichert werden.'));
-  }));
+  list.querySelectorAll('[data-edit-quantity]').forEach(b => b.addEventListener('click', () => openQuantityEditor(b.dataset.editQuantity, state.selectedDate, 'calendar')));
 }
 function renderStats() {
   const habits = state.habits, all = habits.reduce((a, h) => { const r = rate(h); a.done += r.done; a.total += r.total; return a; }, { done: 0, total: 0 });
@@ -475,6 +471,30 @@ function renderStats() {
     row.innerHTML = `<div class="stats-habit">${escapeHTML(h.name)}<div class="muted small">${h.trackingType === 'quantity' ? 'Mengenverlauf · ' + escapeHTML(h.unit) : 'Aktuell: ' + currentStreak(h) + ' · Rekord: ' + longestStreak(h)}</div></div><div class="progress-track"><div class="progress-fill" style="width:${r.percent}%"></div></div><div class="stats-number">${r.percent}%</div><div class="stats-number">${r.done}/${r.total}</div>`;
     list.appendChild(row);
   });
+}
+function openQuantityEditor(id, dateKey, origin='detail') {
+  const h=state.habits.find(item=>item.id===id);
+  if(!h||h.trackingType!=='quantity'||!planned(h,parseKey(dateKey))||parseKey(dateKey)>today())return;
+  state.quantityEditId=id;state.quantityEditDate=dateKey;state.quantityEditOrigin=origin;
+  const entry=h.completions[dateKey],value=typeof entry?.value==='number'&&!entry.deleted?entry.value:0;
+  $('quantityEditTitle').textContent=h.name;
+  $('quantityEditDate').textContent=fmtDate(parseKey(dateKey));
+  $('quantityEditUnit').textContent=h.unit||'Einheiten';
+  $('quantityEditValue').value=String(value);
+  $('quantityEditNote').value=entry?.note||'';
+  if(!$('quantityEditDialog').open)$('quantityEditDialog').showModal();
+}
+async function commitQuantityEditor() {
+  const id=state.quantityEditId,dateKey=state.quantityEditDate;
+  if(!id||!dateKey)return;
+  const value=$('quantityEditValue').value;
+  if(value.trim()===''||!Number.isFinite(Number(value))||Number(value)<0){toast('Bitte gib eine gültige Zahl ab 0 ein.');return;}
+  try {
+    await saveQuantity(id,dateKey,value,$('quantityEditNote').value);
+    $('quantityEditDialog').close();
+    if(state.quantityEditOrigin==='detail'&&$('quantityDialog').open)renderHabitDetail();
+    if(state.tab==='calendar')renderCalendar();
+  } catch {toast('Der Wert konnte nicht gespeichert werden.');}
 }
 function openQuantityChart(id) {
   state.quantityHabitId=id; state.quantityPeriod=180; renderHabitDetail();
@@ -492,7 +512,7 @@ function renderHabitDetail() {
   if(quantity){$('quantityPeriodRange').value=String(period);$('quantityPeriodValue').textContent=period+' Tage';}
   const dates=[]; for(let d=start;d<=end;d=addDays(d,1))if(planned(h,d))dates.push(d);
   $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=/wiederhol/i.test(h.unit)?'×':escapeHTML(h.unit);return '<button type="button" class="history-day '+(done?'done':'')+(quantity?' quantity-history-day':'')+(quantity&&hasValue&&!done?' quantity-history-partial':'')+'" data-history-date="'+k+'" title="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):'')+'" aria-label="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):quantity?'':': '+(done?'erledigt':'offen'))+'"><span class="history-date">'+d.getDate()+'. '+new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)+'</span>'+(quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'')+'</button>';}).join('')+'</div>';
-  $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){const e=h.completions[k],v=typeof e?.value==='number'&&!e.deleted?String(e.value):'',next=window.prompt('Wert für '+fmtDate(parseKey(k))+' ('+h.unit+'):',v);if(next!==null)await saveQuantity(h.id,k,next,e?.note||'').catch(()=>toast('Wert konnte nicht gespeichert werden.'));}else await toggleCompletion(h.id,k);}));
+  $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){openQuantityEditor(h.id,k,'detail');}else await toggleCompletion(h.id,k);}));
   if(quantity)renderQuantityChart();
 }
 function renderQuantityChart(selectedIndex=null) {
@@ -787,6 +807,9 @@ function bind() {
   $('signInButton').addEventListener('click', () => signIn().catch(() => setAuthMessage('Anmeldung nicht möglich. Prüfe deine Verbindung und versuche es erneut.', 'error')));
   $('signUpButton').addEventListener('click', () => signUp().catch(() => setAuthMessage('Konto konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es erneut.', 'error')));
   $('signOutButton').addEventListener('click', () => signOut().catch(() => setAuthMessage('Abmelden nicht möglich. Bitte versuche es erneut.', 'error')));
+  $('quantityEditMinus').addEventListener('click',()=>{$('quantityEditValue').value=String(Math.max(0,(Number($('quantityEditValue').value)||0)-1));});
+  $('quantityEditPlus').addEventListener('click',()=>{$('quantityEditValue').value=String((Number($('quantityEditValue').value)||0)+1);});
+  $('quantityEditForm').addEventListener('submit',event=>{event.preventDefault();commitQuantityEditor();});
   $('quantityPeriodRange').addEventListener('input', () => { state.quantityPeriod=Number($('quantityPeriodRange').value); $('quantityPeriodValue').textContent=state.quantityPeriod+' Tage'; renderHabitDetail(); });
   $('authForm').addEventListener('submit', e => { e.preventDefault(); signIn().catch(() => setAuthMessage('Anmeldung nicht möglich. Prüfe deine Verbindung und versuche es erneut.', 'error')); });
   window.addEventListener('online', () => { if (!cloud) initCloud(); else scheduleSync(200); }); window.addEventListener('offline', () => { if (state.user) setSyncStatus('offline'); });
