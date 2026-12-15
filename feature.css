@@ -283,3 +283,18 @@ textarea.text-input{resize:vertical;min-height:88px}
 .quantity-edit-number input::-webkit-outer-spin-button,
 .quantity-edit-number input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .quantity-edit-number input[type=number]{-moz-appearance:textfield;appearance:textfield}
+
+
+/* Monthly calendar navigation inside each habit's past-day history */
+.history-month-nav{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:10px;margin:12px 0 8px}
+.history-month-nav strong{text-align:center;text-transform:capitalize;font-size:14px}
+.history-month-nav button{min-width:42px;min-height:40px;padding:4px;font-size:22px;line-height:1}
+.history-month-nav button:disabled{opacity:.3;cursor:default}
+.history-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:5px;text-align:center;color:var(--muted);font-size:10px;font-weight:700}
+.history-grid.history-calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:0}
+.history-calendar-day{min-height:58px;position:relative}
+.history-calendar-day.open{background:var(--surface2);border-color:var(--line);color:var(--muted)}
+.history-calendar-day.rest{background:transparent;border-color:transparent;color:var(--muted);opacity:.35}
+.history-calendar-day.future{opacity:.3;cursor:default}
+.history-calendar-empty{min-height:1px}
+@media(max-width:650px){.history-weekdays{gap:3px;font-size:9px}.history-grid.history-calendar-grid{gap:3px}.history-calendar-day{min-height:48px}.history-day.quantity-history-day.history-calendar-day{min-height:58px;padding:4px 1px}.history-calendar-day .history-date{font-size:10px}.history-calendar-day .history-quantity-value{font-size:12px!important}.history-calendar-day .history-quantity-unit{font-size:7px!important}}
