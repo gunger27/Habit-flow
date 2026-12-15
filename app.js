@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const state = {
   records: [], habits: [], tasks: [], user: null, tab: 'habits',
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  historyMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12),
   selectedDate: null, theme: localStorage.getItem('habitflow-theme') || 'dark', quantityHabitId: null, quantityPeriod: 180, quantityEditDate: null, quantityEditId: null, quantityEditOrigin: null
 };
 const pad = n => String(n).padStart(2, '0');
@@ -497,7 +498,7 @@ async function commitQuantityEditor() {
   } catch {toast('Der Wert konnte nicht gespeichert werden.');}
 }
 function openQuantityChart(id) {
-  state.quantityHabitId=id; state.quantityPeriod=180; renderHabitDetail();
+  state.quantityHabitId=id; state.quantityPeriod=180; state.historyMonth=new Date(today().getFullYear(),today().getMonth(),1,12); renderHabitDetail();
   if (!$('quantityDialog').open) $('quantityDialog').showModal();
 }
 function renderHabitDetail() {
@@ -510,8 +511,21 @@ function renderHabitDetail() {
   $('quantityPeriodLabel').textContent=quantity?'Zeitraum: '+period+' Tage · '+h.unit+'. Mit dem Regler lässt sich der Zeitraum verändern.':'Vergangene geplante Tage der letzten '+period+' Tage. Klicke einen Tag an, um ihn abzuhaken oder rückgängig zu machen.';
   $('quantityPeriods').hidden=!quantity; $('quantitySummary').hidden=!quantity; $('quantityChart').hidden=!quantity;
   if(quantity){$('quantityPeriodRange').value=String(period);$('quantityPeriodValue').textContent=period+' Tage';}
-  const dates=[]; for(let d=start;d<=end;d=addDays(d,1))if(planned(h,d))dates.push(d);
-  $('habitHistory').innerHTML='<div class="history-grid">'+dates.map(d=>{const k=key(d),done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=escapeHTML(h.unit||'Wiederholungen');return '<button type="button" class="history-day '+(done?'done':'')+(quantity?' quantity-history-day':'')+(quantity&&hasValue&&!done?' quantity-history-partial':'')+'" data-history-date="'+k+'" title="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):'')+'" aria-label="'+fmtDate(d)+(quantity&&hasValue?': '+v+' '+escapeHTML(h.unit):quantity?'':': '+(done?'erledigt':'offen'))+'"><span class="history-date">'+d.getDate()+'. '+new Intl.DateTimeFormat('de-DE',{month:'short'}).format(d)+'</span>'+(quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'')+'</button>';}).join('')+'</div>';
+  const historyMonth=state.historyMonth||new Date(end.getFullYear(),end.getMonth(),1,12);
+  const first=new Date(historyMonth.getFullYear(),historyMonth.getMonth(),1,12);
+  const offset=(first.getDay()+6)%7,daysInMonth=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  const cells=[];
+  for(let i=0;i<offset;i++)cells.push('<span class="history-calendar-empty" aria-hidden="true"></span>');
+  for(let n=1;n<=daysInMonth;n++){
+    const d=new Date(first.getFullYear(),first.getMonth(),n,12),k=key(d),isPlan=planned(h,d),isFuture=d>end,done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=escapeHTML(h.unit||'Wiederholungen');
+    const cls='history-day history-calendar-day'+(isPlan?(done?' done':quantity&&hasValue?' quantity-history-partial':' open'):' rest')+(isFuture?' future':'')+(quantity?' quantity-history-day':'');
+    const value=quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'';
+    const label=fmtDate(d)+(isPlan?(quantity&&hasValue?': '+v+' '+h.unit:': '+(done?'erledigt':'offen')):': nicht geplant');
+    cells.push('<button type="button" class="'+cls+'" '+(isPlan&&!isFuture?'data-history-date="'+k+'"':'disabled')+' title="'+label+'" aria-label="'+label+'"><span class="history-date">'+n+'</span>'+value+'</button>');
+  }
+  $('habitHistory').innerHTML='<div class="history-month-nav"><button type="button" class="secondary-button" data-history-prev aria-label="Vorheriger Monat">‹</button><strong>'+fmtMonth(first)+'</strong><button type="button" class="secondary-button" data-history-next '+(first.getFullYear()===end.getFullYear()&&first.getMonth()===end.getMonth()?'disabled':'')+' aria-label="Nächster Monat">›</button></div><div class="history-weekdays">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=>'<span>'+day+'</span>').join('')+'</div><div class="history-grid history-calendar-grid">'+cells.join('')+'</div>';
+  $('habitHistory').querySelector('[data-history-prev]').addEventListener('click',()=>{state.historyMonth=new Date(first.getFullYear(),first.getMonth()-1,1,12);renderHabitDetail();});
+  $('habitHistory').querySelector('[data-history-next]').addEventListener('click',()=>{if(first.getFullYear()===end.getFullYear()&&first.getMonth()===end.getMonth())return;state.historyMonth=new Date(first.getFullYear(),first.getMonth()+1,1,12);renderHabitDetail();});
   $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){openQuantityEditor(h.id,k,'detail');}else await toggleCompletion(h.id,k);}));
   if(quantity)renderQuantityChart();
 }
