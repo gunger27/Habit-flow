@@ -204,3 +204,13 @@ textarea.text-input{resize:vertical;min-height:88px}
 .chart-value-text{fill:white;font-size:12px;font-weight:800}
 .chart-point{cursor:pointer}
 @media(max-width:500px){.quantity-periods{grid-template-columns:1fr auto;gap:5px}.quantity-periods label{grid-column:1/-1}.quantity-periods input{grid-column:1}.quantity-periods output{grid-column:2}}
+
+.habit-detail-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.habit-detail-stats>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);min-width:0}
+.habit-detail-stats span{font-size:10px;color:var(--muted)}
+.habit-detail-stats strong{font-size:13px;overflow-wrap:anywhere}
+.edit-delete-row{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.edit-delete-row[hidden]{display:none}
+.danger-button{min-height:40px;padding:9px 13px;border:1px solid var(--red);border-radius:10px;background:color-mix(in srgb,var(--red) 10%,var(--surface));color:var(--red);font-weight:750;cursor:pointer}
+.danger-button:hover{background:color-mix(in srgb,var(--red) 20%,var(--surface))}
+@media(max-width:500px){.habit-detail-stats{grid-template-columns:1fr}}
