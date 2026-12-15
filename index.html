@@ -175,6 +175,7 @@
         <label for="taskDueDate">Fällig am (optional)</label>
         <input id="taskDueDate" class="text-input" type="date">
       </div>
+      <div class="edit-delete-row" id="editDeleteRow" hidden><button type="button" class="danger-button" id="deleteHabitButton">Habit löschen</button></div>
       <div class="modal-actions"><button type="button" class="secondary-button" data-close="habitDialog">Abbrechen</button><button class="primary-button" type="submit">Speichern</button></div>
     </form>
   </dialog>
@@ -183,6 +184,7 @@
 
   <dialog id="quantityDialog" class="modal quantity-dialog" aria-labelledby="quantityDialogTitle">
     <div class="modal-heading"><div><p class="eyebrow">MESSWERTE</p><h2 id="quantityDialogTitle">Verlauf</h2></div><button type="button" class="close-button" data-close="quantityDialog" aria-label="Verlauf schließen">×</button></div>
+    <div id="habitDetailStats" class="habit-detail-stats"></div>
     <section class="habit-history"><h3>Vergangene Tage</h3><p class="field-hint">Klicke einen Tag an, um ihn zu ändern.</p><div id="habitHistory"></div></section>
     <div id="quantityPeriods" class="quantity-periods" aria-label="Zeitraum einstellen">
       <label for="quantityPeriodRange">Zeitraum</label><input id="quantityPeriodRange" type="range" min="30" max="365" step="15" value="180"><output id="quantityPeriodValue" for="quantityPeriodRange">180 Tage</output>
