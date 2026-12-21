@@ -231,6 +231,12 @@
       <button class="backup-button" id="importButton"><span>↑</span><div><b>Backup importieren</b><small>Ein vorhandenes HabitFlow-Backup wiederherstellen</small></div></button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
+    <section class="profile-reset-section" aria-labelledby="profileResetHeading">
+      <div><p class="eyebrow">NEU ANFANGEN</p><h3 id="profileResetHeading">Profil zurücksetzen</h3></div>
+      <p class="field-hint">Setze deinen Fortschritt zurück oder lösche alle Habits und Aufgaben aus deinem Profil. Diese Aktionen werden auch mit der Cloud synchronisiert.</p>
+      <button class="backup-button" id="resetProgressButton"><span>↻</span><div><b>Fortschritt zurücksetzen</b><small>Alle Habits behalten, heutiger Tag wird zum neuen Start. Aufgaben bleiben erhalten.</small></div></button>
+      <button class="backup-button reset-danger-button" id="resetProfileButton"><span>×</span><div><b>Profil vollständig zurücksetzen</b><small>Alle Habits, Aufgaben und bisherigen Einträge löschen. Dein Konto bleibt bestehen.</small></div></button>
+    </section>
     <div class="settings-note"><b>Wichtig:</b> IndexedDB bleibt dein lokaler Speicher. Exportiere regelmäßig ein JSON-Backup, besonders vor Gerätewechseln oder Browserdaten-Löschungen.</div>
     <div class="modal-actions"><button class="primary-button" data-close="settingsDialog">Fertig</button></div>
   </dialog>
