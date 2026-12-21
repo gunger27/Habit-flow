@@ -22,24 +22,23 @@ const fmtMonth = d => new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'n
 const fmtShort = d => new Intl.DateTimeFormat('de-DE', { weekday: 'short' }).format(d).replace('.', '');
 
 const DAILY_QUOTES = [
-  { text: 'Du solltest dir mehr Gedanken über deine aktuelle Richtung machen als über deine momentanen Ergebnisse.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Deine Gewohnheiten zeigen, wer du gerade wirst – nicht nur, was du gerade erreichst.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Jede kleine Handlung ist eine Stimme für die Person, die du werden möchtest.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Du musst nicht alles auf einmal ändern. Mach die nächste gute Entscheidung leichter.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Warte nicht auf Motivation. Gestalte deine Umgebung so, dass gutes Handeln einfacher wird.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Konzentriere dich darauf, regelmäßig aufzutauchen. Die Ergebnisse brauchen manchmal länger.', author: 'HabitFlow' },
-  { text: 'Ein schlechter Tag macht dich nicht rückfällig. Entscheidend ist, was du als Nächstes tust.', author: 'HabitFlow' },
-  { text: 'Mach es so klein, dass du keine Ausrede brauchst, nicht anzufangen.', author: 'HabitFlow' },
-  { text: 'Du musst heute nicht perfekt sein. Du musst nur wieder anfangen.', author: 'HabitFlow' },
-  { text: 'Disziplin bedeutet auch, an Tagen weiterzumachen, an denen es sich unspektakulär anfühlt.', author: 'HabitFlow' },
-  { text: 'Miss deinen Fortschritt nicht nur am Ergebnis, sondern daran, ob du auf Kurs bleibst.', author: 'HabitFlow' },
-  { text: 'Wenn du eine Gewohnheit verpasst, vermeide vor allem, sie zweimal hintereinander auszulassen.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
-  { text: 'Es ist nicht zu wenig Zeit, die wir haben, sondern zu viel Zeit, die wir nicht nutzen.', author: 'Seneca', source: 'Über die Kürze des Lebens, sinngemäß' },
-  { text: 'Du hast Macht über deinen Geist – nicht über äußere Ereignisse.', author: 'Mark Aurel', source: 'Selbstbetrachtungen, sinngemäß' },
-  { text: 'Erst sage dir, wer du sein willst. Dann tu, was dafür nötig ist.', author: 'Epiktet', source: 'Handbüchlein der Moral, sinngemäß' },
-  { text: 'Große Dinge entstehen durch viele kleine Dinge, die zusammenkommen.', author: 'Vincent van Gogh', source: 'Brief an Theo, sinngemäß' },
-  { text: 'Der Anfang ist die Hälfte des Ganzen.', author: 'Aristoteles', source: 'zugeschrieben' },
-  { text: 'Nicht irgendwann. Nicht morgen. Der nächste kleine Schritt zählt.', author: 'HabitFlow' }
+  { text: 'You should be far more concerned with your current trajectory than with your current results.', author: 'James Clear' },
+  { text: 'Every action you take is a vote for the type of person you wish to become.', author: 'James Clear' },
+  { text: 'You do not rise to the level of your goals. You fall to the level of your systems.', author: 'James Clear' },
+  { text: 'The most effective way to change your habits is to focus not on what you want to achieve, but on who you wish to become.', author: 'James Clear' },
+  { text: 'Make it easy to do right. Make it hard to go wrong.', author: 'James Clear' },
+  { text: 'Success is the product of daily habits—not once-in-a-lifetime transformations.', author: 'James Clear' },
+  { text: 'Small disciplines repeated with consistency every day lead to great achievements gained slowly over time.', author: 'John C. Maxwell' },
+  { text: 'It is not that we have a short time to live, but that we waste a lot of it.', author: 'Seneca' },
+  { text: 'The happiness of your life depends upon the quality of your thoughts.', author: 'Marcus Aurelius' },
+  { text: 'First say to yourself what you would be; and then do what you have to do.', author: 'Epictetus' },
+  { text: 'Well done is better than well said.', author: 'Benjamin Franklin' },
+  { text: 'Great things are done by a series of small things brought together.', author: 'Vincent van Gogh' },
+  { text: 'A journey of a thousand miles begins with a single step.', author: 'Lao Tzu' },
+  { text: 'You do not have to be perfect. You just have to keep showing up.', author: 'HabitFlow' },
+  { text: 'When you miss a day, make sure you do not miss the next one.', author: 'James Clear' },
+  { text: 'Focus on the next small step. Momentum will follow.', author: 'HabitFlow' },
+  { text: 'Your habits shape your future one ordinary day at a time.', author: 'HabitFlow' }
 ];
 function renderDailyQuote() {
   const now = new Date();
@@ -551,12 +550,12 @@ function renderHabitDetail() {
   for(let i=0;i<offset;i++)cells.push('<span class="history-calendar-empty" aria-hidden="true"></span>');
   for(let n=1;n<=daysInMonth;n++){
     const d=new Date(first.getFullYear(),first.getMonth(),n,12),k=key(d),isPlan=planned(h,d),isFuture=d>end,done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=escapeHTML(h.unit||'Wiederholungen');
-    const cls='history-day history-calendar-day'+(isPlan?(done?' done':quantity&&hasValue?' quantity-history-partial':' open'):' rest')+(isFuture?' future':'')+(quantity?' quantity-history-day':'');
+    const isToday=k===key(end);\n    const cls='history-day history-calendar-day'+(isPlan?(done?' done':quantity&&hasValue?' quantity-history-partial':' open'):' rest')+(isFuture?' future':'')+(isToday?' current-day':'')+(quantity?' quantity-history-day':'');
     const value=quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'';
     const label=fmtDate(d)+(isPlan?(quantity&&hasValue?': '+v+' '+h.unit:': '+(done?'erledigt':'offen')):': nicht geplant');
-    cells.push('<button type="button" class="'+cls+'" '+(isPlan&&!isFuture?'data-history-date="'+k+'"':'disabled')+' title="'+label+'" aria-label="'+label+'"><span class="history-date">'+n+'</span>'+value+'</button>');
+    cells.push('<button type="button" class="'+cls+'" '+(isPlan&&!isFuture?'data-history-date="'+k+'"':'disabled')+' title="'+label+'" aria-label="'+label+'"><span class="history-date">'+n+'</span>'+(isToday?'<small class="history-today-label">TODAY</small>':'')+value+'</button>');
   }
-  $('habitHistory').innerHTML='<div class="history-month-nav"><button type="button" class="secondary-button" data-history-prev aria-label="Vorheriger Monat">‹</button><strong>'+fmtMonth(first)+'</strong><button type="button" class="secondary-button" data-history-next '+(first.getFullYear()===end.getFullYear()&&first.getMonth()===end.getMonth()?'disabled':'')+' aria-label="Nächster Monat">›</button></div><div class="history-weekdays">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=>'<span>'+day+'</span>').join('')+'</div><div class="history-grid history-calendar-grid">'+cells.join('')+'</div>';
+  $('habitHistory').innerHTML='<div class="history-month-nav"><button type="button" class="secondary-button" data-history-prev aria-label="Vorheriger Monat">‹</button><strong>'+fmtMonth(first)+'</strong><button type="button" class="secondary-button" data-history-next '+(first.getFullYear()===end.getFullYear()&&first.getMonth()===end.getMonth()?'disabled':'')+' aria-label="Nächster Monat">›</button></div><div class="history-weekdays">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=>'<span>'+day+'</span>').join('')+'</div><div class="history-grid history-calendar-grid">'+cells.join('')+'</div><div class="history-legend"><span><i class="history-legend-dot editable"></i> Vergangener Tag – änderbar</span><span><i class="history-legend-dot locked"></i> Nicht geplant / Zukunft</span></div>';
   $('habitHistory').querySelector('[data-history-prev]').addEventListener('click',()=>{state.historyMonth=new Date(first.getFullYear(),first.getMonth()-1,1,12);renderHabitDetail();});
   $('habitHistory').querySelector('[data-history-next]').addEventListener('click',()=>{if(first.getFullYear()===end.getFullYear()&&first.getMonth()===end.getMonth())return;state.historyMonth=new Date(first.getFullYear(),first.getMonth()+1,1,12);renderHabitDetail();});
   $('habitHistory').querySelectorAll('[data-history-date]').forEach(btn=>btn.addEventListener('click',async()=>{const k=btn.dataset.historyDate;if(quantity){openQuantityEditor(h.id,k,'detail');}else await toggleCompletion(h.id,k);}));
@@ -668,7 +667,7 @@ async function resetProfile(mode) {
     if (!confirm('Wirklich den Fortschritt aller ' + habits.length + ' Habits löschen? Alle Habits starten ab heute neu. Aufgaben bleiben erhalten.')) return;
     const updated = active.map(record => record.recordType === 'task'
       ? record
-      : { ...record, startDate: start, completions: {}, createdAt: now, updatedAt: now, deletedAt: undefined });
+      : { ...record, startDate: start, completions: Object.fromEntries(Object.keys(record.completions || {}).map(date => [date, { deleted: true, updatedAt: now }])), createdAt: now, updatedAt: now, deletedAt: undefined });
     await putRecords(updated);
     await refresh();
     scheduleSync(100);
