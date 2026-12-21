@@ -649,9 +649,39 @@ async function saveHabit(e) {
   Object.assign(habit, { recordType: 'habit', name, intervalDays, frequencyType, weekdays, weeklyTarget, startDate, trackingType, unit, dailyTarget, description: '', dueDate: '', clientSchema: 3, deletedAt: undefined });
   await persistHabit(habit); $('habitDialog').close(); toast(existing ? 'Habit aktualisiert' : 'Habit erstellt');
 }
+
+function showAppDialog({ title = 'Bestätigung', message, confirmText = 'Bestätigen', cancelText = 'Abbrechen', danger = false, input = false, placeholder = '' }) {
+  const dialog = $('appConfirmDialog'), form = $('appConfirmForm'), field = $('appConfirmInput');
+  $('appConfirmTitle').textContent = title;
+  $('appConfirmMessage').textContent = message;
+  $('appConfirmAccept').textContent = confirmText;
+  $('appConfirmCancel').textContent = cancelText;
+  $('appConfirmAccept').classList.toggle('danger-button', danger);
+  $('appConfirmAccept').classList.toggle('primary-button', !danger);
+  field.hidden = !input;
+  field.value = '';
+  field.placeholder = placeholder;
+  dialog.showModal();
+  if (input) field.focus();
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve({
+      confirmed: dialog.returnValue === 'confirm',
+      value: field.value
+    }), { once: true });
+  });
+}
+async function appConfirm(message, options = {}) {
+  const result = await showAppDialog({ message, ...options });
+  return result.confirmed;
+}
+async function appPrompt(message, options = {}) {
+  const result = await showAppDialog({ message, input: true, ...options });
+  return result.confirmed ? result.value : null;
+}
+
 async function deleteHabit(id) {
   const h = state.records.find(x => x.id === id);
-  if (!h || !window.confirm('Möchtest du „' + h.name + '“ wirklich löschen? Alle zugehörigen Einträge gehen dabei verloren.')) return;
+  if (!h || !(await appConfirm('Möchtest du „' + h.name + '“ wirklich löschen? Alle zugehörigen Einträge gehen dabei verloren.', { title: 'Habit löschen', confirmText: 'Löschen', danger: true }))) return;
   const now = new Date().toISOString();
   await persistHabit({ ...h, updatedAt: now, deletedAt: now });
   $('habitDialog').close();
@@ -664,7 +694,7 @@ async function resetProfile(mode) {
   if (mode === 'progress') {
     const habits = active.filter(record => record.recordType !== 'task');
     if (!habits.length) { toast('Es sind keine Habits vorhanden.'); return; }
-    if (!confirm('Wirklich den Fortschritt aller ' + habits.length + ' Habits löschen? Alle Habits starten ab heute neu. Aufgaben bleiben erhalten.')) return;
+    if (!(await appConfirm('Wirklich den Fortschritt aller ' + habits.length + ' Habits löschen? Alle Habits starten ab heute neu. Aufgaben bleiben erhalten.', { title: 'Fortschritt zurücksetzen', confirmText: 'Zurücksetzen', danger: true }))) return;
     const updated = active.map(record => record.recordType === 'task'
       ? record
       : { ...record, startDate: start, completions: Object.fromEntries(Object.keys(record.completions || {}).map(date => [date, { deleted: true, updatedAt: now }])), createdAt: now, updatedAt: now, deletedAt: undefined });
@@ -675,8 +705,8 @@ async function resetProfile(mode) {
     toast('Fortschritt zurückgesetzt. Deine Habits starten heute neu.');
     return;
   }
-  if (!confirm('ACHTUNG: Wirklich alle ' + active.length + ' Habits und Aufgaben samt Verlauf löschen? Dein Konto bleibt bestehen.')) return;
-  if (prompt('Gib ZURÜCKSETZEN ein, um dein Profil vollständig zu leeren:') !== 'ZURÜCKSETZEN') {
+  if (!(await appConfirm('ACHTUNG: Wirklich alle ' + active.length + ' Habits und Aufgaben samt Verlauf löschen? Dein Konto bleibt bestehen.', { title: 'Profil vollständig zurücksetzen', confirmText: 'Weiter', danger: true }))) return;
+  if (await appPrompt('Gib ZURÜCKSETZEN ein, um dein Profil vollständig zu leeren:', { title: 'Löschen bestätigen', confirmText: 'Profil leeren', danger: true, placeholder: 'ZURÜCKSETZEN' }) !== 'ZURÜCKSETZEN') {
     toast('Zurücksetzen abgebrochen.');
     return;
   }
@@ -703,7 +733,7 @@ async function importBackup(file) {
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(h.id) ? h.id : crypto.randomUUID();
       return normalizeRecord({ ...h, id: uuid, name: h.name.slice(0, 60), createdAt: h.createdAt || now, updatedAt: now }, state.user?.id || null);
     });
-    if (!confirm(`Backup mit ${clean.length} Einträgen importieren? Deine aktuellen Habits und Aufgaben werden ersetzt. Bei angemeldetem Konto werden entfernte Einträge als Löschungen synchronisiert.`)) return;
+    if (!(await appConfirm(`Backup mit ${clean.length} Einträgen importieren? Deine aktuellen Habits und Aufgaben werden ersetzt. Bei angemeldetem Konto werden entfernte Einträge als Löschungen synchronisiert.`, { title: 'Backup importieren', confirmText: 'Importieren', danger: true }))) return;
     const allRecords = (await getAll()).map(h => normalizeRecord(h));
     const current = allRecords.filter(isVisibleToCurrentUser), importedIds = new Set(clean.map(h => h.id));
     const tombstones = current.filter(h => !importedIds.has(h.id)).map(h => ({ ...h, updatedAt: now, deletedAt: now }));
@@ -745,7 +775,7 @@ async function syncNow() {
       const decisions = await getMeta(decisionsKey) || {};
       const undecided = guestRecords.filter(h => !decisions[h.id]);
       if (undecided.length) {
-        const importGuest = confirm(`Es gibt ${undecided.filter(h => !h.deletedAt).length} lokale Habits ohne Konto-Zuordnung. Sollen sie mit ${syncUser.email || 'diesem Konto'} zusammengeführt werden? Lokale und Cloud-Habits werden addiert; gleiche IDs werden nach Änderungszeitpunkt abgeglichen.`);
+        const importGuest = await appConfirm(`Es gibt ${undecided.filter(h => !h.deletedAt).length} lokale Habits ohne Konto-Zuordnung. Sollen sie mit ${syncUser.email || 'diesem Konto'} zusammengeführt werden? Lokale und Cloud-Habits werden addiert; gleiche IDs werden nach Änderungszeitpunkt abgeglichen.`, { title: 'Lokale Habits übernehmen', confirmText: 'Zusammenführen' });
         for (const h of undecided) decisions[h.id] = importGuest ? 'import' : 'keep-local';
         await setMeta(decisionsKey, decisions);
       }
