@@ -241,6 +241,19 @@
     <div class="modal-actions"><button class="primary-button" data-close="settingsDialog">Fertig</button></div>
   </dialog>
 
+
+  <dialog id="appConfirmDialog" class="modal app-confirm-dialog" aria-labelledby="appConfirmTitle">
+    <form id="appConfirmForm" method="dialog">
+      <div class="modal-heading"><div><p class="eyebrow">HABITFLOW</p><h2 id="appConfirmTitle">Bestätigung</h2></div></div>
+      <p id="appConfirmMessage" class="app-confirm-message"></p>
+      <input id="appConfirmInput" class="text-input" type="text" autocomplete="off" hidden>
+      <div class="modal-actions">
+        <button type="submit" class="secondary-button" id="appConfirmCancel" value="cancel" formnovalidate>Abbrechen</button>
+        <button type="submit" class="primary-button" id="appConfirmAccept" value="confirm">Bestätigen</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-config.js"></script>
