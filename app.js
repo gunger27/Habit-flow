@@ -22,16 +22,24 @@ const fmtMonth = d => new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'n
 const fmtShort = d => new Intl.DateTimeFormat('de-DE', { weekday: 'short' }).format(d).replace('.', '');
 
 const DAILY_QUOTES = [
-  { text: 'Gut getan ist besser als gut gesagt.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1737)' },
-  { text: 'Fleiß ist die Mutter des Glücks.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1736)' },
-  { text: 'Ohne Mühe kein Gewinn.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1745)' },
-  { text: 'Verlorene Zeit findet man nie wieder.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack (1747)' },
-  { text: 'Schlechte Gewohnheiten zu verhindern ist leichter, als sie abzulegen.', author: 'Benjamin Franklin', source: 'Poor Richard’s Almanack' },
-  { text: 'Das Große entsteht nicht allein durch einen Impuls, sondern durch eine Folge vieler kleiner Dinge, die zusammenkommen.', author: 'Vincent van Gogh', source: 'Brief an seinen Bruder Theo, 22. Oktober 1882' },
-  { text: 'Eine Reise von tausend Li beginnt unter deinen Füßen.', author: 'Laozi', source: 'Dao De Jing, Kapitel 64' },
-  { text: 'Hör auf, darüber zu reden, wie ein guter Mensch sein sollte. Sei einer.', author: 'Mark Aurel', source: 'Selbstbetrachtungen, 10.16' },
-  { text: 'Nicht die Dinge selbst beunruhigen die Menschen, sondern ihre Urteile über die Dinge.', author: 'Epiktet', source: 'Handbüchlein der Moral, Abschnitt 5' },
-  { text: 'Nimm dir vor, das Richtige zu tun, und führe ohne Zögern aus, was du dir vorgenommen hast.', author: 'Benjamin Franklin', source: 'Autobiografie' }
+  { text: 'Du solltest dir mehr Gedanken über deine aktuelle Richtung machen als über deine momentanen Ergebnisse.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Deine Gewohnheiten zeigen, wer du gerade wirst – nicht nur, was du gerade erreichst.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Jede kleine Handlung ist eine Stimme für die Person, die du werden möchtest.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Du musst nicht alles auf einmal ändern. Mach die nächste gute Entscheidung leichter.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Warte nicht auf Motivation. Gestalte deine Umgebung so, dass gutes Handeln einfacher wird.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Konzentriere dich darauf, regelmäßig aufzutauchen. Die Ergebnisse brauchen manchmal länger.', author: 'HabitFlow' },
+  { text: 'Ein schlechter Tag macht dich nicht rückfällig. Entscheidend ist, was du als Nächstes tust.', author: 'HabitFlow' },
+  { text: 'Mach es so klein, dass du keine Ausrede brauchst, nicht anzufangen.', author: 'HabitFlow' },
+  { text: 'Du musst heute nicht perfekt sein. Du musst nur wieder anfangen.', author: 'HabitFlow' },
+  { text: 'Disziplin bedeutet auch, an Tagen weiterzumachen, an denen es sich unspektakulär anfühlt.', author: 'HabitFlow' },
+  { text: 'Miss deinen Fortschritt nicht nur am Ergebnis, sondern daran, ob du auf Kurs bleibst.', author: 'HabitFlow' },
+  { text: 'Wenn du eine Gewohnheit verpasst, vermeide vor allem, sie zweimal hintereinander auszulassen.', author: 'James Clear', source: 'Atomic Habits, sinngemäß' },
+  { text: 'Es ist nicht zu wenig Zeit, die wir haben, sondern zu viel Zeit, die wir nicht nutzen.', author: 'Seneca', source: 'Über die Kürze des Lebens, sinngemäß' },
+  { text: 'Du hast Macht über deinen Geist – nicht über äußere Ereignisse.', author: 'Mark Aurel', source: 'Selbstbetrachtungen, sinngemäß' },
+  { text: 'Erst sage dir, wer du sein willst. Dann tu, was dafür nötig ist.', author: 'Epiktet', source: 'Handbüchlein der Moral, sinngemäß' },
+  { text: 'Große Dinge entstehen durch viele kleine Dinge, die zusammenkommen.', author: 'Vincent van Gogh', source: 'Brief an Theo, sinngemäß' },
+  { text: 'Der Anfang ist die Hälfte des Ganzen.', author: 'Aristoteles', source: 'zugeschrieben' },
+  { text: 'Nicht irgendwann. Nicht morgen. Der nächste kleine Schritt zählt.', author: 'HabitFlow' }
 ];
 function renderDailyQuote() {
   const now = new Date();
