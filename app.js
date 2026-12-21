@@ -550,7 +550,8 @@ function renderHabitDetail() {
   for(let i=0;i<offset;i++)cells.push('<span class="history-calendar-empty" aria-hidden="true"></span>');
   for(let n=1;n<=daysInMonth;n++){
     const d=new Date(first.getFullYear(),first.getMonth(),n,12),k=key(d),isPlan=planned(h,d),isFuture=d>end,done=completed(h,d),e=h.completions[k],raw=typeof e?.value==='number'&&!e.deleted?e.value:0,hasValue=raw>0,v=formatQuantity(raw),unitLabel=escapeHTML(h.unit||'Wiederholungen');
-    const isToday=k===key(end);\n    const cls='history-day history-calendar-day'+(isPlan?(done?' done':quantity&&hasValue?' quantity-history-partial':' open'):' rest')+(isFuture?' future':'')+(isToday?' current-day':'')+(quantity?' quantity-history-day':'');
+    const isToday=k===key(end);
+    const cls='history-day history-calendar-day'+(isPlan?(done?' done':quantity&&hasValue?' quantity-history-partial':' open'):' rest')+(isFuture?' future':'')+(isToday?' current-day':'')+(quantity?' quantity-history-day':'');
     const value=quantity&&hasValue?'<span class="history-quantity-separator"></span><strong class="history-quantity-value">'+v+'</strong><small class="history-quantity-unit">'+unitLabel+'</small>':'';
     const label=fmtDate(d)+(isPlan?(quantity&&hasValue?': '+v+' '+h.unit:': '+(done?'erledigt':'offen')):': nicht geplant');
     cells.push('<button type="button" class="'+cls+'" '+(isPlan&&!isFuture?'data-history-date="'+k+'"':'disabled')+' title="'+label+'" aria-label="'+label+'"><span class="history-date">'+n+'</span>'+(isToday?'<small class="history-today-label">TODAY</small>':'')+value+'</button>');
