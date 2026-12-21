@@ -650,6 +650,36 @@ async function deleteHabit(id) {
   $('habitDialog').close();
   toast(h.recordType === 'task' ? 'Aufgabe gelöscht' : 'Habit gelöscht');
 }
+async function resetProfile(mode) {
+  const now = new Date().toISOString(), start = key(today());
+  const active = state.records.filter(record => !record.deletedAt);
+  if (!active.length) { toast('Es gibt keine Profildaten zum Zurücksetzen.'); return; }
+  if (mode === 'progress') {
+    const habits = active.filter(record => record.recordType !== 'task');
+    if (!habits.length) { toast('Es sind keine Habits vorhanden.'); return; }
+    if (!confirm('Wirklich den Fortschritt aller ' + habits.length + ' Habits löschen? Alle Habits starten ab heute neu. Aufgaben bleiben erhalten.')) return;
+    const updated = active.map(record => record.recordType === 'task'
+      ? record
+      : { ...record, startDate: start, completions: {}, createdAt: now, updatedAt: now, deletedAt: undefined });
+    await putRecords(updated);
+    await refresh();
+    scheduleSync(100);
+    $('settingsDialog').close();
+    toast('Fortschritt zurückgesetzt. Deine Habits starten heute neu.');
+    return;
+  }
+  if (!confirm('ACHTUNG: Wirklich alle ' + active.length + ' Habits und Aufgaben samt Verlauf löschen? Dein Konto bleibt bestehen.')) return;
+  if (prompt('Gib ZURÜCKSETZEN ein, um dein Profil vollständig zu leeren:') !== 'ZURÜCKSETZEN') {
+    toast('Zurücksetzen abgebrochen.');
+    return;
+  }
+  const deleted = active.map(record => ({ ...record, updatedAt: now, deletedAt: now }));
+  await putRecords(deleted);
+  await refresh();
+  scheduleSync(100);
+  $('settingsDialog').close();
+  toast('Profil zurückgesetzt. Du kannst neu anfangen.');
+}
 function exportBackup() {
   const backupHabits = state.records.filter(h => !h.deletedAt).map(({ localOwner, deletedAt, clientSchema, ...h }) => h);
   const payload = { app: 'HabitFlow', schemaVersion: 3, exportedAt: new Date().toISOString(), habits: backupHabits };
@@ -838,6 +868,8 @@ function bind() {
   $('entryType').addEventListener('change', setEntryType); $('habitFrequency').addEventListener('change', setFrequencyFields);
   $('habitTrackingType').addEventListener('change', () => { $('quantityHabitFields').hidden = $('habitTrackingType').value !== 'quantity'; });
   $('settingsButton').addEventListener('click', () => $('settingsDialog').showModal());
+  $('resetProgressButton').addEventListener('click', () => resetProfile('progress').catch(error => { console.error(error); toast('Zurücksetzen fehlgeschlagen.'); }));
+  $('resetProfileButton').addEventListener('click', () => resetProfile('all').catch(error => { console.error(error); toast('Zurücksetzen fehlgeschlagen.'); }));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
   $('prevMonth').addEventListener('click', () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1, 12); state.selectedDate = key(state.month); renderCalendar(); });
   $('nextMonth').addEventListener('click', () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1, 12); state.selectedDate = key(state.month); renderCalendar(); });
